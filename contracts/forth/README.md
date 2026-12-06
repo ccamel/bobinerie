@@ -7,6 +7,7 @@ On-chain Forth interpreter contract for Bobine.
 ## Deployments
 
 - **garage-ccamel-bob0**: `f581092efe301dcdbf2f2ba7afc413a123d5a3618d53ba8e36709a1740869e26`
+- **garage-hazae41-bob0**: `f581092efe301dcdbf2f2ba7afc413a123d5a3618d53ba8e36709a1740869e26`
 
 <!-- DEPLOYMENTS:END -->
 

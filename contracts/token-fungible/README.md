@@ -7,6 +7,7 @@ A minimal fungible token module for Bobine, designed to be a boring, reliable bu
 ## Deployments
 
 - **garage-ccamel-bob0**: `2c50c347960326d7d6b6debbdb737e1badc21dbe4af8bdf00fe7e1cba11c3e4f`
+- **garage-hazae41-bob0**: `2c50c347960326d7d6b6debbdb737e1badc21dbe4af8bdf00fe7e1cba11c3e4f`
 
 <!-- DEPLOYMENTS:END -->
 

@@ -7,6 +7,7 @@ Threshold-based authorization contract for Bobine call execution.
 ## Deployments
 
 - **garage-ccamel-bob0**: `85e413742297aa8eda98655ca3c0e0215d056d8ba7e3dcdfbfb216e836699e5e`
+- **garage-hazae41-bob0**: `85e413742297aa8eda98655ca3c0e0215d056d8ba7e3dcdfbfb216e836699e5e`
 
 <!-- DEPLOYMENTS:END -->
 
