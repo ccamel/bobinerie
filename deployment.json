@@ -1,3 +1,29 @@
 {
-  "bobines": {}
+  "bobines": {
+    "garage-ccamel-bob0": {
+      "contracts": {
+        "counter": {
+          "address": "27a3932dd112d4a2c96ba657176d9a2c4f930c200c35b2389e72b84bded20db4"
+        },
+        "forth": {
+          "address": "f581092efe301dcdbf2f2ba7afc413a123d5a3618d53ba8e36709a1740869e26"
+        },
+        "multisig": {
+          "address": "85e413742297aa8eda98655ca3c0e0215d056d8ba7e3dcdfbfb216e836699e5e"
+        },
+        "pool-xyk": {
+          "address": "eae012cc1047015b15070f6df4d9074788960c0b80a4c0b6630c559409d09ab1"
+        },
+        "say-my-name": {
+          "address": "5b3564d9f19c8c62d4e264be4d3676a007a12c5ba3b6a7e5bc5699523b645b47"
+        },
+        "sigil": {
+          "address": "554edc34f4c156c6234471a67f6d5bbe923c23c8844c6eb02e94e10ed60dd7c8"
+        },
+        "token-fungible": {
+          "address": "2c50c347960326d7d6b6debbdb737e1badc21dbe4af8bdf00fe7e1cba11c3e4f"
+        }
+      }
+    }
+  }
 }
