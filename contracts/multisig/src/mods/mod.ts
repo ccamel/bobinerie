@@ -5,12 +5,13 @@ import {
   blobs,
   env,
   modules,
-  packref,
-  packs,
   sha256,
   storage,
   textref,
   texts,
+  tupleref,
+  tuples,
+  wraps,
 } from "@hazae41/stdbob"
 
 const DOMAIN = "bobine.multisig"
@@ -41,7 +42,7 @@ function bigintFromI32(value: i32): bigintref {
   return bigints.fromInt64(value as i64)
 }
 
-function samePack(left: packref, right: packref): bool {
+function samePack(left: tupleref, right: tupleref): bool {
   return blobs.equals(blobs.encode(left), blobs.encode(right))
 }
 
@@ -101,16 +102,16 @@ function uniqueSortedStrings(values: string[]): string[] {
   return unique
 }
 
-function normalizeSignerHexes(signers: packref): string[] {
+function normalizeSignerHexes(signers: tupleref): string[] {
   if (!signers) return env.panic<string[]>(texts.fromString("Invalid policy"))
 
-  const length = packs.length(signers)
+  const length = tuples.length(signers)
   if (length < 1) return env.panic<string[]>(texts.fromString("Invalid policy"))
 
   const values = new Array<string>(length)
 
   for (let i = 0; i < length; i++) {
-    values[i] = signerHex(packs.get<textref>(signers, i))
+    values[i] = signerHex(wraps.unwrap<textref>(tuples.get(signers, i)))
   }
 
   sortStrings(values)
@@ -122,30 +123,30 @@ function packChunkFromSignerHexes(
   signerHexes: string[],
   start: i32,
   count: i32,
-): packref {
+): tupleref {
   switch (count) {
     case 1:
-      return packs.create1(signerFromHex(signerHexes[start]))
+      return tuples.create1(signerFromHex(signerHexes[start]))
     case 2:
-      return packs.create2(
+      return tuples.create2(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
       )
     case 3:
-      return packs.create3(
+      return tuples.create3(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
         signerFromHex(signerHexes[start + 2]),
       )
     case 4:
-      return packs.create4(
+      return tuples.create4(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
         signerFromHex(signerHexes[start + 2]),
         signerFromHex(signerHexes[start + 3]),
       )
     case 5:
-      return packs.create5(
+      return tuples.create5(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
         signerFromHex(signerHexes[start + 2]),
@@ -153,7 +154,7 @@ function packChunkFromSignerHexes(
         signerFromHex(signerHexes[start + 4]),
       )
     case 6:
-      return packs.create6(
+      return tuples.create6(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
         signerFromHex(signerHexes[start + 2]),
@@ -162,7 +163,7 @@ function packChunkFromSignerHexes(
         signerFromHex(signerHexes[start + 5]),
       )
     case 7:
-      return packs.create7(
+      return tuples.create7(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
         signerFromHex(signerHexes[start + 2]),
@@ -172,7 +173,7 @@ function packChunkFromSignerHexes(
         signerFromHex(signerHexes[start + 6]),
       )
     case 8:
-      return packs.create8(
+      return tuples.create8(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
         signerFromHex(signerHexes[start + 2]),
@@ -183,7 +184,7 @@ function packChunkFromSignerHexes(
         signerFromHex(signerHexes[start + 7]),
       )
     case 9:
-      return packs.create9(
+      return tuples.create9(
         signerFromHex(signerHexes[start]),
         signerFromHex(signerHexes[start + 1]),
         signerFromHex(signerHexes[start + 2]),
@@ -195,15 +196,15 @@ function packChunkFromSignerHexes(
         signerFromHex(signerHexes[start + 8]),
       )
     default:
-      return env.panic<packref>(texts.fromString("Invalid signers"))
+      return env.panic<tupleref>(texts.fromString("Invalid signers"))
   }
 }
 
-function packFromSignerHexes(signerHexes: string[]): packref {
+function packFromSignerHexes(signerHexes: string[]): tupleref {
   if (signerHexes.length < 1)
-    return env.panic<packref>(texts.fromString("Invalid signers"))
+    return env.panic<tupleref>(texts.fromString("Invalid signers"))
 
-  let result: packref = null
+  let result: tupleref = null
   let offset = 0
 
   while (offset < signerHexes.length) {
@@ -211,24 +212,25 @@ function packFromSignerHexes(signerHexes: string[]): packref {
     const count = remaining > 9 ? 9 : remaining
     const chunk = packChunkFromSignerHexes(signerHexes, offset, count)
 
-    result = result ? packs.concat(result, chunk) : chunk
+    result = result ? tuples.concat(result, chunk) : chunk
     offset += count
   }
 
   return result
 }
 
-function isSigner(signers: packref, address: textref): bool {
-  const length = packs.length(signers)
+function isSigner(signers: tupleref, address: textref): bool {
+  const length = tuples.length(signers)
 
   for (let i = 0; i < length; i++) {
-    if (texts.equals(packs.get<textref>(signers, i), address)) return true
+    const signer = wraps.unwrap<textref>(tuples.get(signers, i))
+    if (texts.equals(signer, address)) return true
   }
 
   return false
 }
 
-function assertSigner(signers: packref, address: textref): void {
+function assertSigner(signers: tupleref, address: textref): void {
   if (!isSigner(signers, address)) {
     env.panic<void>(texts.fromString("Unauthorized"))
     return
@@ -238,15 +240,14 @@ function assertSigner(signers: packref, address: textref): void {
 namespace session$ {
   const VERIFY_METHOD = (): textref => texts.fromString("verify")
 
-  export function addressOf(session: packref): textref {
+  export function addressOf(session: tupleref): textref {
     return blobs.toBase16(sha256.digest(blobs.encode(session)))
   }
 
-  export function assert(session: packref): textref {
-    const module = packs.get<textref>(session, 0)
-    const verified = packs.get<bool>(
-      modules.call(module, VERIFY_METHOD(), packs.create1(session)),
-      0,
+  export function assert(session: tupleref): textref {
+    const module = wraps.unwrap<textref>(tuples.get(session, 0))
+    const verified = wraps.unwrap<bool>(
+      modules.call(module, VERIFY_METHOD(), tuples.create1(session)),
     )
 
     if (!verified)
@@ -302,7 +303,7 @@ namespace key$ {
 namespace id$ {
   export function nextProposalNonce(): bigintref {
     const found = storage.get(key$.nonce())
-    const current = found ? packs.get<bigintref>(found, 0) : bigints.zero()
+    const current = found ? wraps.unwrap<bigintref>(found) : bigints.zero()
 
     storage.set(key$.nonce(), bigints.inc(current))
 
@@ -311,25 +312,25 @@ namespace id$ {
 
   export function proposal(
     proposer: textref,
-    call: packref,
+    call: tupleref,
     nonce: bigintref,
   ): blobref {
     const callHash = sha256.digest(blobs.encode(call))
     const payload = blobs.encode(
-      packs.create4(modules.self(), nonce, proposer, callHash),
+      tuples.create4(modules.self(), nonce, proposer, callHash),
     )
     return canonicalHash("proposal_id", payload)
   }
 
   export function approval(proposalId: blobref, signer: textref): blobref {
     const payload = blobs.encode(
-      packs.create3(modules.self(), proposalId, signer),
+      tuples.create3(modules.self(), proposalId, signer),
     )
     return canonicalHash("approval_id", payload)
   }
 
   export function executionResult(proposalId: blobref): blobref {
-    const payload = blobs.encode(packs.create2(modules.self(), proposalId))
+    const payload = blobs.encode(tuples.create2(modules.self(), proposalId))
     return canonicalHash("execution_result_id", payload)
   }
 }
@@ -344,69 +345,69 @@ namespace policy$ {
     }
   }
 
-  export function getTuple(): packref {
+  export function getTuple(): tupleref {
     const found = storage.get(key$.policy())
 
-    if (!found) return env.panic<packref>(texts.fromString("Not initialized"))
+    if (!found) return env.panic<tupleref>(texts.fromString("Not initialized"))
 
-    const tuple = packs.get<packref>(found, 0)
+    const tuple = wraps.unwrap<tupleref>(found)
 
-    if (!tuple) return env.panic<packref>(texts.fromString("Not initialized"))
+    if (!tuple) return env.panic<tupleref>(texts.fromString("Not initialized"))
 
     return tuple
   }
 
-  export function threshold(tuple: packref): bigintref {
-    return packs.get<bigintref>(tuple, 2)
+  export function threshold(tuple: tupleref): bigintref {
+    return wraps.unwrap<bigintref>(tuples.get(tuple, 2))
   }
 
-  export function signers(tuple: packref): packref {
-    return packs.get<packref>(tuple, 3)
+  export function signers(tuple: tupleref): tupleref {
+    return wraps.unwrap<tupleref>(tuples.get(tuple, 3))
   }
 
-  export function canonicalize(input: packref): packref {
-    if (!input) return env.panic<packref>(texts.fromString("Invalid policy"))
-    if (packs.length(input) < 4)
-      return env.panic<packref>(texts.fromString("Invalid policy"))
+  export function canonicalize(input: tupleref): tupleref {
+    if (!input) return env.panic<tupleref>(texts.fromString("Invalid policy"))
+    if (tuples.length(input) < 4)
+      return env.panic<tupleref>(texts.fromString("Invalid policy"))
 
-    const foundTag = packs.get<textref>(input, 0)
-    const foundVersion = packs.get<bigintref>(input, 1)
+    const foundTag = wraps.unwrap<textref>(tuples.get(input, 0))
+    const foundVersion = wraps.unwrap<bigintref>(tuples.get(input, 1))
 
     if (!texts.equals(foundTag, TAG()))
-      return env.panic<packref>(texts.fromString("Invalid policy"))
+      return env.panic<tupleref>(texts.fromString("Invalid policy"))
     if (!bigints.eq(foundVersion, VERSION()))
-      return env.panic<packref>(texts.fromString("Invalid policy"))
+      return env.panic<tupleref>(texts.fromString("Invalid policy"))
 
-    const foundThreshold = packs.get<bigintref>(input, 2)
-    const foundSigners = packs.get<packref>(input, 3)
+    const foundThreshold = wraps.unwrap<bigintref>(tuples.get(input, 2))
+    const foundSigners = wraps.unwrap<tupleref>(tuples.get(input, 3))
 
     const signerHexes = normalizeSignerHexes(foundSigners)
 
     if (signerHexes.length < 1)
-      return env.panic<packref>(texts.fromString("Invalid policy"))
+      return env.panic<tupleref>(texts.fromString("Invalid policy"))
     if (bigints.lt(foundThreshold, bigints.one()))
-      return env.panic<packref>(texts.fromString("Invalid policy"))
+      return env.panic<tupleref>(texts.fromString("Invalid policy"))
 
     const signerCount = bigintFromI32(signerHexes.length)
 
     if (bigints.gt(foundThreshold, signerCount))
-      return env.panic<packref>(texts.fromString("Invalid policy"))
+      return env.panic<tupleref>(texts.fromString("Invalid policy"))
 
     const normalizedSigners = packFromSignerHexes(signerHexes)
 
-    return packs.create4(TAG(), VERSION(), foundThreshold, normalizedSigners)
+    return tuples.create4(TAG(), VERSION(), foundThreshold, normalizedSigners)
   }
 
-  export function set(canonical: packref): void {
+  export function set(canonical: tupleref): void {
     storage.set(key$.policy(), canonical)
   }
 
-  export function init(input: packref): void {
+  export function init(input: tupleref): void {
     assertUninitialized()
     set(canonicalize(input))
   }
 
-  export function update(input: packref): void {
+  export function update(input: tupleref): void {
     execution_context$.assertCanUpdatePolicy(input)
     set(canonicalize(input))
   }
@@ -415,18 +416,18 @@ namespace policy$ {
 namespace call$ {
   const TAG = (): textref => DOMAIN_TAG("call")
 
-  export function assertCanonical(call: packref): void {
+  export function assertCanonical(call: tupleref): void {
     if (!call) {
       env.panic<void>(texts.fromString("Invalid call"))
       return
     }
-    if (packs.length(call) < 5) {
+    if (tuples.length(call) < 5) {
       env.panic<void>(texts.fromString("Invalid call"))
       return
     }
 
-    const foundTag = packs.get<textref>(call, 0)
-    const foundVersion = packs.get<bigintref>(call, 1)
+    const foundTag = wraps.unwrap<textref>(tuples.get(call, 0))
+    const foundVersion = wraps.unwrap<bigintref>(tuples.get(call, 1))
 
     if (!texts.equals(foundTag, TAG())) {
       env.panic<void>(texts.fromString("Invalid call"))
@@ -437,7 +438,7 @@ namespace call$ {
       return
     }
 
-    const params = packs.get<packref>(call, 4)
+    const params = wraps.unwrap<tupleref>(tuples.get(call, 4))
 
     if (!params) {
       env.panic<void>(texts.fromString("Invalid call"))
@@ -445,16 +446,16 @@ namespace call$ {
     }
   }
 
-  export function module(call: packref): textref {
-    return packs.get<textref>(call, 2)
+  export function module(call: tupleref): textref {
+    return wraps.unwrap<textref>(tuples.get(call, 2))
   }
 
-  export function method(call: packref): textref {
-    return packs.get<textref>(call, 3)
+  export function method(call: tupleref): textref {
+    return wraps.unwrap<textref>(tuples.get(call, 3))
   }
 
-  export function params(call: packref): packref {
-    return packs.get<packref>(call, 4)
+  export function params(call: tupleref): tupleref {
+    return wraps.unwrap<tupleref>(tuples.get(call, 4))
   }
 }
 
@@ -463,14 +464,14 @@ namespace proposal$ {
 
   export function create(
     proposalId: blobref,
-    call: packref,
+    call: tupleref,
     proposer: textref,
     approvalsCount: bigintref,
     status: bigintref,
     threshold: bigintref,
-    signers: packref,
-  ): packref {
-    return packs.create9(
+    signers: tupleref,
+  ): tupleref {
+    return tuples.create9(
       TAG(),
       VERSION(),
       proposalId,
@@ -483,18 +484,18 @@ namespace proposal$ {
     )
   }
 
-  export function assertCanonical(tuple: packref): void {
+  export function assertCanonical(tuple: tupleref): void {
     if (!tuple) {
       env.panic<void>(texts.fromString("Invalid proposal"))
       return
     }
-    if (packs.length(tuple) < 9) {
+    if (tuples.length(tuple) < 9) {
       env.panic<void>(texts.fromString("Invalid proposal"))
       return
     }
 
-    const foundTag = packs.get<textref>(tuple, 0)
-    const foundVersion = packs.get<bigintref>(tuple, 1)
+    const foundTag = wraps.unwrap<textref>(tuples.get(tuple, 0))
+    const foundVersion = wraps.unwrap<bigintref>(tuples.get(tuple, 1))
 
     if (!texts.equals(foundTag, TAG())) {
       env.panic<void>(texts.fromString("Invalid proposal"))
@@ -510,55 +511,55 @@ namespace proposal$ {
     return !!storage.get(key$.proposal(proposalId))
   }
 
-  export function get(proposalId: blobref): packref {
+  export function get(proposalId: blobref): tupleref {
     const found = storage.get(key$.proposal(proposalId))
 
     if (!found)
-      return env.panic<packref>(texts.fromString("Proposal not found"))
+      return env.panic<tupleref>(texts.fromString("Proposal not found"))
 
-    const tuple = packs.get<packref>(found, 0)
+    const tuple = wraps.unwrap<tupleref>(found)
 
     assertCanonical(tuple)
 
     return tuple
   }
 
-  export function set(proposalId: blobref, tuple: packref): void {
+  export function set(proposalId: blobref, tuple: tupleref): void {
     assertCanonical(tuple)
     storage.set(key$.proposal(proposalId), tuple)
   }
 
-  export function proposalId(tuple: packref): blobref {
-    return packs.get<blobref>(tuple, 2)
+  export function proposalId(tuple: tupleref): blobref {
+    return wraps.unwrap<blobref>(tuples.get(tuple, 2))
   }
 
-  export function call(tuple: packref): packref {
-    return packs.get<packref>(tuple, 3)
+  export function call(tuple: tupleref): tupleref {
+    return wraps.unwrap<tupleref>(tuples.get(tuple, 3))
   }
 
-  export function proposer(tuple: packref): textref {
-    return packs.get<textref>(tuple, 4)
+  export function proposer(tuple: tupleref): textref {
+    return wraps.unwrap<textref>(tuples.get(tuple, 4))
   }
 
-  export function approvalsCount(tuple: packref): bigintref {
-    return packs.get<bigintref>(tuple, 5)
+  export function approvalsCount(tuple: tupleref): bigintref {
+    return wraps.unwrap<bigintref>(tuples.get(tuple, 5))
   }
 
-  export function status(tuple: packref): bigintref {
-    return packs.get<bigintref>(tuple, 6)
+  export function status(tuple: tupleref): bigintref {
+    return wraps.unwrap<bigintref>(tuples.get(tuple, 6))
   }
 
-  export function threshold(tuple: packref): bigintref {
-    return packs.get<bigintref>(tuple, 7)
+  export function threshold(tuple: tupleref): bigintref {
+    return wraps.unwrap<bigintref>(tuples.get(tuple, 7))
   }
 
-  export function signers(tuple: packref): packref {
-    return packs.get<packref>(tuple, 8)
+  export function signers(tuple: tupleref): tupleref {
+    return wraps.unwrap<tupleref>(tuples.get(tuple, 8))
   }
 
   function rewrite(
     proposalId: blobref,
-    tuple: packref,
+    tuple: tupleref,
     nextApprovalsCount: bigintref,
     nextStatus: bigintref,
   ): void {
@@ -576,7 +577,7 @@ namespace proposal$ {
     )
   }
 
-  export function propose(signer: textref, callInput: packref): blobref {
+  export function propose(signer: textref, callInput: tupleref): blobref {
     const currentPolicy = policy$.getTuple()
 
     assertSigner(policy$.signers(currentPolicy), signer)
@@ -624,17 +625,17 @@ namespace proposal$ {
     return updatedApprovalCount
   }
 
-  export function execute(proposalId: blobref): packref {
+  export function execute(proposalId: blobref): tupleref {
     const tuple = get(proposalId)
     const currentStatus = status(tuple)
 
     if (bigints.eq(currentStatus, STATUS_EXECUTED()))
       return execution_result$.get(proposalId)
     if (bigints.eq(currentStatus, STATUS_CLOSED()))
-      return env.panic<packref>(texts.fromString("Proposal is closed"))
+      return env.panic<tupleref>(texts.fromString("Proposal is closed"))
 
     if (bigints.lt(approvalsCount(tuple), threshold(tuple)))
-      return env.panic<packref>(texts.fromString("Insufficient approvals"))
+      return env.panic<tupleref>(texts.fromString("Insufficient approvals"))
 
     const callInput = call(tuple)
 
@@ -642,11 +643,12 @@ namespace proposal$ {
 
     execution_context$.setActive(proposalId)
 
-    const result = modules.call(
+    const wrapped = modules.call(
       call$.module(callInput),
       call$.method(callInput),
       call$.params(callInput),
     )
+    const result = tuples.create1(wraps.unwrap<externref>(wrapped))
 
     execution_context$.clearActive()
 
@@ -669,10 +671,10 @@ namespace proposal$ {
     rewrite(proposalId, tuple, approvalsCount(tuple), STATUS_CLOSED())
   }
 
-  export function view(proposalKey: blobref): packref {
+  export function view(proposalKey: blobref): tupleref {
     const tuple = get(proposalKey)
 
-    return packs.create8(
+    return tuples.create8(
       DOMAIN_TAG("proposal_view"),
       VERSION(),
       proposalId(tuple),
@@ -694,7 +696,7 @@ namespace approval$ {
     const found = storage.get(key(proposalId, signer))
     if (!found) return false
 
-    const value = packs.get<bigintref>(found, 0)
+    const value = wraps.unwrap<bigintref>(found)
 
     return bigints.eq(value, bigints.one())
   }
@@ -710,14 +712,14 @@ namespace approval$ {
     )
   }
 
-  export function listFromProposal(proposal: packref): packref {
+  export function listFromProposal(proposal: tupleref): tupleref {
     const signers = proposal$.signers(proposal)
-    const signersLength = packs.length(signers)
+    const signersLength = tuples.length(signers)
 
     const approvedSignerHexes: string[] = []
 
     for (let i = 0; i < signersLength; i++) {
-      const signer = packs.get<textref>(signers, i)
+      const signer = wraps.unwrap<textref>(tuples.get(signers, i))
 
       if (has(proposal$.proposalId(proposal), signer)) {
         approvedSignerHexes.push(signerHex(signer))
@@ -725,7 +727,7 @@ namespace approval$ {
     }
 
     if (approvedSignerHexes.length < 1)
-      return env.panic<packref>(texts.fromString("Invalid proposal approvals"))
+      return env.panic<tupleref>(texts.fromString("Invalid proposal approvals"))
 
     return packFromSignerHexes(approvedSignerHexes)
   }
@@ -747,14 +749,14 @@ namespace execution_context$ {
 
     if (!found) return null
 
-    const current = packs.get<blobref>(found, 0)
+    const current = wraps.unwrap<blobref>(found)
 
     if (blobs.length(current) === 0) return null
 
     return current
   }
 
-  export function assertCanUpdatePolicy(policyInput: packref): void {
+  export function assertCanUpdatePolicy(policyInput: tupleref): void {
     const activeProposalId = getActive()
 
     if (!activeProposalId) {
@@ -779,12 +781,12 @@ namespace execution_context$ {
 
     const params = call$.params(call)
 
-    if (packs.length(params) !== 1) {
+    if (tuples.length(params) !== 1) {
       env.panic<void>(texts.fromString("Unauthorized"))
       return
     }
 
-    const expectedPolicy = packs.get<packref>(params, 0)
+    const expectedPolicy = wraps.unwrap<tupleref>(tuples.get(params, 0))
 
     if (!samePack(expectedPolicy, policyInput)) {
       env.panic<void>(texts.fromString("Unauthorized"))
@@ -796,37 +798,37 @@ namespace execution_context$ {
 namespace execution_result$ {
   const TAG = (): textref => DOMAIN_TAG("execution_result")
 
-  export function set(proposalId: blobref, result: packref): void {
+  export function set(proposalId: blobref, result: tupleref): void {
     storage.set(
       key$.executionResult(id$.executionResult(proposalId)),
-      packs.create3(TAG(), VERSION(), result),
+      tuples.create3(TAG(), VERSION(), result),
     )
   }
 
-  export function get(proposalId: blobref): packref {
+  export function get(proposalId: blobref): tupleref {
     const found = storage.get(
       key$.executionResult(id$.executionResult(proposalId)),
     )
 
     if (!found)
-      return env.panic<packref>(texts.fromString("Missing execution result"))
+      return env.panic<tupleref>(texts.fromString("Missing execution result"))
 
-    const tuple = packs.get<packref>(found, 0)
+    const tuple = wraps.unwrap<tupleref>(found)
 
     if (!tuple)
-      return env.panic<packref>(texts.fromString("Missing execution result"))
-    if (packs.length(tuple) < 3)
-      return env.panic<packref>(texts.fromString("Missing execution result"))
+      return env.panic<tupleref>(texts.fromString("Missing execution result"))
+    if (tuples.length(tuple) < 3)
+      return env.panic<tupleref>(texts.fromString("Missing execution result"))
 
-    const foundTag = packs.get<textref>(tuple, 0)
-    const foundVersion = packs.get<bigintref>(tuple, 1)
+    const foundTag = wraps.unwrap<textref>(tuples.get(tuple, 0))
+    const foundVersion = wraps.unwrap<bigintref>(tuples.get(tuple, 1))
 
     if (!texts.equals(foundTag, TAG()))
-      return env.panic<packref>(texts.fromString("Missing execution result"))
+      return env.panic<tupleref>(texts.fromString("Missing execution result"))
     if (!bigints.eq(foundVersion, VERSION()))
-      return env.panic<packref>(texts.fromString("Missing execution result"))
+      return env.panic<tupleref>(texts.fromString("Missing execution result"))
 
-    return packs.get<packref>(tuple, 2)
+    return wraps.unwrap<tupleref>(tuples.get(tuple, 2))
   }
 }
 
@@ -839,7 +841,7 @@ namespace execution_result$ {
  * - [2] threshold
  * - [3] signers (pack list of textref)
  */
-export function init(policyInput: packref): void {
+export function init(policyInput: tupleref): void {
   policy$.init(policyInput)
 }
 
@@ -848,7 +850,7 @@ export function init(policyInput: packref): void {
  *
  * @returns Canonical policy tuple.
  */
-export function policy(): packref {
+export function policy(): tupleref {
   return policy$.getTuple()
 }
 
@@ -861,7 +863,7 @@ export function policy(): packref {
  * - [1] 1
  * - [2] target module address (textref)
  * - [3] method name (textref)
- * - [4] params (packref)
+ * - [4] params (tupleref)
  *
  * The proposer is auto-approved.
  *
@@ -869,7 +871,7 @@ export function policy(): packref {
  * @param call Canonical call tuple.
  * @returns Deterministic proposal id (blobref).
  */
-export function propose(session: packref, call: packref): blobref {
+export function propose(session: tupleref, call: tupleref): blobref {
   const caller = session$.assert(session)
   return proposal$.propose(caller, call)
 }
@@ -883,7 +885,7 @@ export function propose(session: packref, call: packref): blobref {
  * @param proposalId Proposal id.
  * @returns Updated approval count.
  */
-export function approve(session: packref, proposalId: blobref): bigintref {
+export function approve(session: tupleref, proposalId: blobref): bigintref {
   const caller = session$.assert(session)
   return proposal$.approve(proposalId, caller)
 }
@@ -897,7 +899,7 @@ export function approve(session: packref, proposalId: blobref): bigintref {
  * @param proposalId Proposal id.
  * @returns Result of the executed call.
  */
-export function execute(proposalId: blobref): packref {
+export function execute(proposalId: blobref): tupleref {
   return proposal$.execute(proposalId)
 }
 
@@ -909,7 +911,7 @@ export function execute(proposalId: blobref): packref {
  * @param session Caller session.
  * @param proposalId Proposal id.
  */
-export function close(session: packref, proposalId: blobref): void {
+export function close(session: tupleref, proposalId: blobref): void {
   const caller = session$.assert(session)
   proposal$.close(proposalId, caller)
 }
@@ -931,7 +933,7 @@ export function close(session: packref, proposalId: blobref): void {
  * @param proposalId Proposal id.
  * @returns Canonical proposal view tuple.
  */
-export function proposal(proposalId: blobref): packref {
+export function proposal(proposalId: blobref): tupleref {
   return proposal$.view(proposalId)
 }
 
@@ -944,6 +946,6 @@ export function proposal(proposalId: blobref): packref {
  *
  * @param policyInput New policy tuple.
  */
-export function update_policy(policyInput: packref): void {
+export function update_policy(policyInput: tupleref): void {
   policy$.update(policyInput)
 }

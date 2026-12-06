@@ -68,6 +68,8 @@ export type UserKeyPair = {
 export class BobineWorld extends World {
   public serverUrl: string = `http://127.0.0.1:${BOBINE_PORT}`
   public bobineProcess?: ChildProcess
+  public dataDir?: string
+  public chainId!: string
   public contractStates: Map<string, ContractState> = new Map()
   public lastExecutionResult?: ExecutionResult
   public sessionKeys?: SessionKeys

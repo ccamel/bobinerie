@@ -46,9 +46,9 @@ Examples:
 - Quote the `text:` payload itself when it contains `,` or `]`, for example `text:"a,b]"`
 - Use hex without `0x` for `blob:`
 
-## Unsupported values in v1
+## Unsupported input values
 
-- Objects/maps
+- Objects/maps (records can still be returned)
 - Booleans
 - Unprefixed strings or numbers
 

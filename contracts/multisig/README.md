@@ -4,11 +4,6 @@ Threshold-based authorization contract for Bobine call execution.
 
 <!-- DEPLOYMENTS:START -->
 
-## Deployments
-
-- **garage-hazae41-bob0**: `811c45e38f318f3a8adb7d56466c5b45c32587c8417e3c01efb5af71bdb47950`
-- **garage-ccamel-bob0**: `811c45e38f318f3a8adb7d56466c5b45c32587c8417e3c01efb5af71bdb47950`
-
 <!-- DEPLOYMENTS:END -->
 
 ## Usage Scenarios
@@ -227,7 +222,7 @@ Call tuple format:
 - [1] 1
 - [2] target module address (textref)
 - [3] method name (textref)
-- [4] params (packref)
+- [4] params (tupleref)
 
 The proposer is auto-approved.
 

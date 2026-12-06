@@ -5,12 +5,13 @@ import {
   blobs,
   env,
   modules,
-  packref,
-  packs,
   sha256,
   storage,
   textref,
   texts,
+  tupleref,
+  tuples,
+  wraps,
 } from "@hazae41/stdbob"
 
 const DOMAIN = "bobine.sigil"
@@ -38,15 +39,14 @@ const VERSION_BYTES = (): blobref => {
 namespace session$ {
   const VERIFY_METHOD = (): textref => texts.fromString("verify")
 
-  export function addressOf(session: packref): textref {
+  export function addressOf(session: tupleref): textref {
     return blobs.toBase16(sha256.digest(blobs.encode(session)))
   }
 
-  export function assert(session: packref): textref {
-    const module = packs.get<textref>(session, 0)
-    const verified = packs.get<bool>(
-      modules.call(module, VERIFY_METHOD(), packs.create1(session)),
-      0,
+  export function assert(session: tupleref): textref {
+    const module = wraps.unwrap<textref>(tuples.get(session, 0))
+    const verified = wraps.unwrap<bool>(
+      modules.call(module, VERIFY_METHOD(), tuples.create1(session)),
     )
 
     if (!verified)
@@ -72,7 +72,7 @@ namespace store$ {
   export function readText(key: textref): textref {
     const value = storage.get(key)
     if (!value) return null
-    return packs.get<textref>(value, 0)
+    return wraps.unwrap<textref>(value)
   }
 
   export function writeText(key: textref, value: textref): void {
@@ -294,7 +294,7 @@ namespace blessing$ {
     const mix = bless_mix$.read(target)
     const mixRef = mix ? mix : EMPTY_TEXT()
 
-    const payload = blobs.encode(packs.create3(seed, nextRef, mixRef))
+    const payload = blobs.encode(tuples.create3(seed, nextRef, mixRef))
     const digest = canonicalHash("bless_mix", payload)
     const digestHexRef = blobs.toBase16(digest)
     bless_mix$.write(target, digestHexRef)
@@ -311,7 +311,7 @@ namespace blessing$ {
     return texts.fromString("ok")
   }
 
-  export function vibes(target: textref): packref {
+  export function vibes(target: textref): tupleref {
     const count = bless_count$.read(target)
     const countText = bigints.toBase10(count)
 
@@ -328,7 +328,7 @@ namespace blessing$ {
 
     const kText = texts.fromString(k.toString())
 
-    return packs.create5(
+    return tuples.create5(
       DOMAIN_TAG("vibes_view"),
       VERSION(),
       countText,
@@ -722,7 +722,7 @@ namespace avatar$ {
     const burnsText = bigints.toBase10(burnCount)
     const nonceText = bigints.toBase10(nonceValue)
 
-    const payload = blobs.encode(packs.create3(address, burnsText, nonceText))
+    const payload = blobs.encode(tuples.create3(address, burnsText, nonceText))
     const digest = canonicalHash("avatar_seed", payload)
     const hex = texts.toString(blobs.toBase16(digest))
     return texts.fromString(hex.slice(0, 32))
@@ -787,10 +787,10 @@ namespace avatar$ {
 /**
  * Derive the address for a given session capability.
  *
- * @param session Session packref [ed25519_module_address, pubkey]
+ * @param session Session tupleref [ed25519_module_address, pubkey]
  * @returns Derived address as textref
  */
-export function address(session: packref): textref {
+export function address(session: tupleref): textref {
   return session$.assert(session)
 }
 
@@ -807,11 +807,11 @@ export function get(address: textref): textref {
 /**
  * Mint an avatar for the authenticated session with a custom tag.
  *
- * @param session Session packref [ed25519_module_address, pubkey]
+ * @param session Session tupleref [ed25519_module_address, pubkey]
  * @param tag Custom tag/label to store with the avatar
  * @returns SVG string as textref
  */
-export function mint(session: packref, tag: textref): textref {
+export function mint(session: tupleref, tag: textref): textref {
   const address = session$.assert(session)
   return avatar$.mint(address, tag)
 }
@@ -819,10 +819,10 @@ export function mint(session: packref, tag: textref): textref {
 /**
  * Burn the caller's sigil and increment the burn counter.
  *
- * @param session Session packref [ed25519_module_address, pubkey]
+ * @param session Session tupleref [ed25519_module_address, pubkey]
  * @returns Updated burn count
  */
-export function burn(session: packref): bigintref {
+export function burn(session: tupleref): bigintref {
   const address = session$.assert(session)
   return avatar$.burn(address)
 }
@@ -830,11 +830,11 @@ export function burn(session: packref): bigintref {
 /**
  * Burn then mint a fresh sigil (increments the burn counter once).
  *
- * @param session Session packref [ed25519_module_address, pubkey]
+ * @param session Session tupleref [ed25519_module_address, pubkey]
  * @param tag Custom tag/label to store with the avatar
  * @returns SVG string as textref
  */
-export function reroll(session: packref, tag: textref): textref {
+export function reroll(session: tupleref, tag: textref): textref {
   const address = session$.assert(session)
   return avatar$.reroll(address, tag)
 }
@@ -855,6 +855,6 @@ export function bless(target: textref): textref {
  * @param target The address to inspect
  * @returns ["bobine.sigil/vibes_view", 1, count_base10, blessed_flag ("1"|"0"), difficulty_bits_base10]
  */
-export function vibes(target: textref): packref {
+export function vibes(target: textref): tupleref {
   return blessing$.vibes(target)
 }

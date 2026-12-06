@@ -1,0 +1,44 @@
+diff --git a/node_modules/@hazae41/bobine/out/mods/bobine/helper/bin.js b/node_modules/@hazae41/bobine/out/mods/bobine/helper/bin.js
+--- a/node_modules/@hazae41/bobine/out/mods/bobine/helper/bin.js
++++ b/node_modules/@hazae41/bobine/out/mods/bobine/helper/bin.js
+@@ -120,15 +120,15 @@
+     async respondSync(request) {
+         try {
+             const result = Packed.encode(await this.#route(request));
+-            request.result[0] = 1;
+             request.result.buffer.grow(4 + result.length);
+             new Uint8Array(request.result.buffer).set(result, 4);
++            Atomics.store(request.result, 0, 1);
+             Atomics.notify(request.result, 0);
+             return;
+         }
+         catch {
+-            request.result[0] = 2;
++            Atomics.store(request.result, 0, 2);
+             Atomics.notify(request.result, 0);
+             return;
+         }
+     }
+@@ -182,7 +182,7 @@
+         if (request.method === "ed25519_verify") {
+             const [identity, signature, message] = request.params;
+             const material = await crypto.subtle.importKey("spki", identity, "Ed25519", true, ["verify"]);
+-            return await crypto.subtle.verify("Ed25519", material, signature, message);
++            return Number(await crypto.subtle.verify("Ed25519", material, signature, message));
+         }
+         throw new RpcMethodNotFoundError();
+     }
+diff --git a/node_modules/@hazae41/bobine/out/mods/bobine/helper/mod.js b/node_modules/@hazae41/bobine/out/mods/bobine/helper/mod.js
+--- a/node_modules/@hazae41/bobine/out/mods/bobine/helper/mod.js
++++ b/node_modules/@hazae41/bobine/out/mods/bobine/helper/mod.js
+@@ -75,8 +75,7 @@
+             const result = new Int32Array(new SharedArrayBuffer(4, { maxByteLength: 4 + (1024 * 1024) }));
+             this.worker.postMessage({ method, params, result });
+-            if (Atomics.wait(result, 0, 0) !== "ok")
+-                throw new Error("Failed to wait");
+-            if (result[0] !== 1)
++            Atomics.wait(result, 0, 0);
++            if (Atomics.load(result, 0) !== 1)
+                 throw new Error("Internal error");
+             return Packed.decode(new Uint8Array(result.buffer, 4));
+         }

@@ -4,12 +4,13 @@ import {
   blobs,
   env,
   modules,
-  packref,
-  packs,
   sha256,
   storage,
   textref,
   texts,
+  tupleref,
+  tuples,
+  wraps,
 } from "@hazae41/stdbob"
 
 const DOMAIN = "bobine.counter"
@@ -17,15 +18,14 @@ const DOMAIN = "bobine.counter"
 namespace session$ {
   const VERIFY_METHOD = (): textref => texts.fromString("verify")
 
-  export function addressOf(session: packref): textref {
+  export function addressOf(session: tupleref): textref {
     return blobs.toBase16(sha256.digest(blobs.encode(session)))
   }
 
-  export function assert(session: packref): textref {
-    const module = packs.get<textref>(session, 0)
-    const verified = packs.get<bool>(
-      modules.call(module, VERIFY_METHOD(), packs.create1(session)),
-      0,
+  export function assert(session: tupleref): textref {
+    const module = wraps.unwrap<textref>(tuples.get(session, 0))
+    const verified = wraps.unwrap<bool>(
+      modules.call(module, VERIFY_METHOD(), tuples.create1(session)),
     )
 
     if (!verified)
@@ -46,7 +46,7 @@ namespace counter$ {
     const value = storage.get(key(address))
     if (!value) return bigints.zero()
 
-    const text = packs.get<textref>(value, 0)
+    const text = wraps.unwrap<textref>(value)
     return bigints.fromBase10(text)
   }
 
@@ -70,10 +70,10 @@ namespace counter$ {
 /**
  * Atomically increments the counter for the caller.
  *
- * @param session Session packref [ed25519_module_address, pubkey]
+ * @param session Session tupleref [ed25519_module_address, pubkey]
  * @returns Incremented counter value
  */
-export function add(session: packref): bigintref {
+export function add(session: tupleref): bigintref {
   const caller = session$.assert(session)
   return counter$.increment(caller)
 }
@@ -81,10 +81,10 @@ export function add(session: packref): bigintref {
 /**
  * Read the caller counter value.
  *
- * @param session Session packref [ed25519_module_address, pubkey]
+ * @param session Session tupleref [ed25519_module_address, pubkey]
  * @returns Counter value
  */
-export function value(session: packref): bigintref {
+export function value(session: tupleref): bigintref {
   const caller = session$.assert(session)
   return counter$.read(caller)
 }
@@ -92,10 +92,10 @@ export function value(session: packref): bigintref {
 /**
  * Reset the caller counter to zero.
  *
- * @param session Session packref [ed25519_module_address, pubkey]
+ * @param session Session tupleref [ed25519_module_address, pubkey]
  * @returns Reset counter value
  */
-export function reset(session: packref): bigintref {
+export function reset(session: tupleref): bigintref {
   const caller = session$.assert(session)
   return counter$.reset(caller)
 }

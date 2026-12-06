@@ -15,5 +15,12 @@ updates:
     assignees:
       - ccamel
     open-pull-requests-limit: 5
+    groups:
+      bobine:
+        patterns:
+          - "@hazae41/bobine"
+          - "@hazae41/stdbob"
+          - "@hazae41/turbine"
+          - "@hazae41/webpack"
     commit-message:
       prefix: "u"

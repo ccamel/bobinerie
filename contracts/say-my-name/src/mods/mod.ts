@@ -1,4 +1,4 @@
-import { console, packs, storage, textref, texts } from "@hazae41/stdbob"
+import { console, storage, textref, texts, wraps } from "@hazae41/stdbob"
 
 const DOMAIN = "bobine.say-my-name"
 const EMPTY_TEXT = (): textref => texts.fromString("")
@@ -9,7 +9,7 @@ namespace name$ {
   export function read(): textref {
     const found = storage.get(NAME_KEY())
     if (!found) return EMPTY_TEXT()
-    return packs.get<textref>(found, 0)
+    return wraps.unwrap<textref>(found)
   }
 
   export function write(name: textref): void {
