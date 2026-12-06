@@ -41,7 +41,7 @@
     "@hazae41/stdbob": "0.1.7",
     "@hazae41/turbine": "0.1.8",
     "@types/node": "^26.2.0",
-    "assemblyscript": "^0.28.9",
+    "assemblyscript": "^0.28.21",
     "ts-node": "^10.9.2",
     "tsx": "^4.19.2",
     "typescript": "^7.0.2"
