@@ -1,16 +1,18 @@
 import {
   bigintref,
   bigints,
+  blobref,
   blobs,
   env,
   modules,
-  packref,
-  packs,
-  refs,
+  pointers,
   sha256,
   storage,
   textref,
   texts,
+  tupleref,
+  tuples,
+  wraps,
 } from "@hazae41/stdbob"
 
 const DOMAIN = "bobine.pool-xyk"
@@ -21,14 +23,14 @@ const TWO = (): bigintref => bigints.two()
 const FEE_BPS_DENOMINATOR = (): bigintref => bigints.fromInt64(10_000)
 
 namespace selfcheck$ {
+  export function salt(creator: textref): blobref {
+    return blobs.encode(tuples.create1(creator))
+  }
+
   export function expected(creator: textref): textref {
-    return blobs.toBase16(
-      sha256.digest(
-        blobs.encode(
-          packs.create2(modules.load(modules.self()), packs.create1(creator)),
-        ),
-      ),
-    )
+    const code = modules.load(modules.self())
+    const preimage = blobs.encode(tuples.create2(code, salt(creator)))
+    return blobs.toBase16(sha256.digest(preimage))
   }
 
   export function assert(creator: textref): void {
@@ -44,15 +46,14 @@ namespace selfcheck$ {
 namespace session$ {
   const VERIFY_METHOD = (): textref => texts.fromString("verify")
 
-  export function addressOf(session: packref): textref {
+  export function addressOf(session: tupleref): textref {
     return blobs.toBase16(sha256.digest(blobs.encode(session)))
   }
 
-  export function assert(session: packref): textref {
-    const module = packs.get<textref>(session, 0)
-    const verified = packs.get<bool>(
-      modules.call(module, VERIFY_METHOD(), packs.create1(session)),
-      0,
+  export function assert(session: tupleref): textref {
+    const module = wraps.unwrap<textref>(tuples.get(session, 0))
+    const verified = wraps.unwrap<bool>(
+      modules.call(module, VERIFY_METHOD(), tuples.create1(session)),
     )
 
     if (!verified)
@@ -63,15 +64,15 @@ namespace session$ {
 }
 
 namespace pool_session$ {
-  const selfSession: packref = packs.create1(modules.self())
-  const selfNumeric: u32 = refs.numerize(selfSession)
+  const selfSession: tupleref = tuples.create1(modules.self())
+  const selfNumeric: i32 = pointers.numerize<tupleref>(selfSession)
 
-  export function get(): packref {
+  export function get(): tupleref {
     return selfSession
   }
 
-  export function verify(session: packref): bool {
-    return refs.numerize(session) === selfNumeric
+  export function verify(session: tupleref): bool {
+    return pointers.numerize<tupleref>(session) === selfNumeric
   }
 }
 
@@ -190,16 +191,16 @@ namespace pool$ {
     liquidity$.reset()
   }
 
-  export function tokens(): packref {
+  export function tokens(): tupleref {
     assertInitialized()
 
     const token0Stored = storage.get(key(token0Key()))
     const token1Stored = storage.get(key(token1Key()))
 
-    const token0 = packs.get<textref>(token0Stored, 0)
-    const token1 = packs.get<textref>(token1Stored, 0)
+    const token0 = wraps.unwrap<textref>(token0Stored)
+    const token1 = wraps.unwrap<textref>(token1Stored)
 
-    return packs.create2(token0, token1)
+    return tuples.create2(token0, token1)
   }
 
   export function feeBps(): bigintref {
@@ -207,7 +208,7 @@ namespace pool$ {
 
     const feeBpsStored = storage.get(key(feeBpsKey()))
 
-    return packs.get<bigintref>(feeBpsStored, 0)
+    return wraps.unwrap<bigintref>(feeBpsStored)
   }
 
   export function feeDenominator(): bigintref {
@@ -225,21 +226,21 @@ namespace reserve$ {
     return texts.concat(prefix(), field)
   }
 
-  export function get(): packref {
+  export function get(): tupleref {
     pool$.assertInitialized()
 
     const reserve0Stored = storage.get(key(reserve0Key()))
     const reserve1Stored = storage.get(key(reserve1Key()))
 
     const reserve0 = reserve0Stored
-      ? packs.get<bigintref>(reserve0Stored, 0)
+      ? wraps.unwrap<bigintref>(reserve0Stored)
       : bigints.zero()
 
     const reserve1 = reserve1Stored
-      ? packs.get<bigintref>(reserve1Stored, 0)
+      ? wraps.unwrap<bigintref>(reserve1Stored)
       : bigints.zero()
 
-    return packs.create2(reserve0, reserve1)
+    return tuples.create2(reserve0, reserve1)
   }
 
   export function set(reserve0: bigintref, reserve1: bigintref): void {
@@ -260,18 +261,18 @@ namespace reserve$ {
 namespace token$ {
   export function transfer(
     token: textref,
-    session: packref,
+    session: tupleref,
     to: textref,
     amount: bigintref,
   ): void {
     const transferMethod = (): textref => texts.fromString("transfer")
 
-    modules.call(token, transferMethod(), packs.create3(session, to, amount))
+    modules.call(token, transferMethod(), tuples.create3(session, to, amount))
   }
 
   export function transfer_from(
     token: textref,
-    session: packref,
+    session: tupleref,
     owner: textref,
     to: textref,
     amount: bigintref,
@@ -281,7 +282,7 @@ namespace token$ {
     modules.call(
       token,
       transferFromMethod(),
-      packs.create4(session, owner, to, amount),
+      tuples.create4(session, owner, to, amount),
     )
   }
 }
@@ -304,7 +305,7 @@ namespace liquidity$ {
     const found = storage.get(keyOwned(owner))
     if (!found) return bigints.zero()
 
-    return packs.get<bigintref>(found, 0)
+    return wraps.unwrap<bigintref>(found)
   }
 
   export function setBalanceOf(owner: textref, value: bigintref): void {
@@ -318,7 +319,7 @@ namespace liquidity$ {
     const found = storage.get(key(totalSupplyKey()))
     if (!found) return bigints.zero()
 
-    return packs.get<bigintref>(found, 0)
+    return wraps.unwrap<bigintref>(found)
   }
 
   export function set(value: bigintref): void {
@@ -332,14 +333,14 @@ namespace liquidity$ {
   }
 
   export function add_liquidity(
-    session: packref,
+    session: tupleref,
     amount0_desired: bigintref,
     amount1_desired: bigintref,
     amount0_min: bigintref,
     amount1_min: bigintref,
     lp_min: bigintref,
     to: textref,
-  ): packref {
+  ): tupleref {
     pool$.assertInitialized()
     amount$.assertNonNegative(amount0_desired)
     amount$.assertNonNegative(amount1_desired)
@@ -348,18 +349,18 @@ namespace liquidity$ {
     amount$.assertNonNegative(lp_min)
 
     if (bigints.eq(amount0_desired, bigints.zero()))
-      return env.panic<packref>(texts.fromString("Invalid amount0_desired"))
+      return env.panic<tupleref>(texts.fromString("Invalid amount0_desired"))
 
     if (bigints.eq(amount1_desired, bigints.zero()))
-      return env.panic<packref>(texts.fromString("Invalid amount1_desired"))
+      return env.panic<tupleref>(texts.fromString("Invalid amount1_desired"))
 
     const tokens = pool$.tokens()
-    const token0 = packs.get<textref>(tokens, 0)
-    const token1 = packs.get<textref>(tokens, 1)
+    const token0 = wraps.unwrap<textref>(tuples.get(tokens, 0))
+    const token1 = wraps.unwrap<textref>(tuples.get(tokens, 1))
 
     const reserves = reserve$.get()
-    const reserve0 = packs.get<bigintref>(reserves, 0)
-    const reserve1 = packs.get<bigintref>(reserves, 1)
+    const reserve0 = wraps.unwrap<bigintref>(tuples.get(reserves, 0))
+    const reserve1 = wraps.unwrap<bigintref>(tuples.get(reserves, 1))
 
     let amount0: bigintref
     let amount1: bigintref
@@ -389,9 +390,9 @@ namespace liquidity$ {
     }
 
     if (bigints.lt(amount0, amount0_min))
-      return env.panic<packref>(texts.fromString("Insufficient amount0"))
+      return env.panic<tupleref>(texts.fromString("Insufficient amount0"))
     if (bigints.lt(amount1, amount1_min))
-      return env.panic<packref>(texts.fromString("Insufficient amount1"))
+      return env.panic<tupleref>(texts.fromString("Insufficient amount1"))
 
     const totalSupply = liquidity$.get()
     let liquidity: bigintref
@@ -410,10 +411,10 @@ namespace liquidity$ {
     }
 
     if (bigints.eq(liquidity, bigints.zero()))
-      return env.panic<packref>(texts.fromString("Zero liquidity"))
+      return env.panic<tupleref>(texts.fromString("Zero liquidity"))
 
     if (bigints.lt(liquidity, lp_min))
-      return env.panic<packref>(
+      return env.panic<tupleref>(
         texts.fromString("Insufficient liquidity minted"),
       )
 
@@ -433,41 +434,41 @@ namespace liquidity$ {
     const newBalance = bigints.add(previousBalance, liquidity)
     liquidity$.setBalanceOf(to, newBalance)
 
-    return packs.create3(amount0, amount1, liquidity)
+    return tuples.create3(amount0, amount1, liquidity)
   }
 
   export function remove_liquidity(
-    session: packref,
+    session: tupleref,
     liquidity: bigintref,
     amount0_min: bigintref,
     amount1_min: bigintref,
     to: textref,
-  ): packref {
+  ): tupleref {
     pool$.assertInitialized()
     amount$.assertNonNegative(liquidity)
     amount$.assertNonNegative(amount0_min)
     amount$.assertNonNegative(amount1_min)
 
     if (bigints.eq(liquidity, bigints.zero()))
-      return env.panic<packref>(texts.fromString("Invalid liquidity"))
+      return env.panic<tupleref>(texts.fromString("Invalid liquidity"))
 
     const caller = session$.assert(session)
 
     const tokens = pool$.tokens()
-    const token0 = packs.get<textref>(tokens, 0)
-    const token1 = packs.get<textref>(tokens, 1)
+    const token0 = wraps.unwrap<textref>(tuples.get(tokens, 0))
+    const token1 = wraps.unwrap<textref>(tuples.get(tokens, 1))
 
     const reserves = reserve$.get()
-    const reserve0 = packs.get<bigintref>(reserves, 0)
-    const reserve1 = packs.get<bigintref>(reserves, 1)
+    const reserve0 = wraps.unwrap<bigintref>(tuples.get(reserves, 0))
+    const reserve1 = wraps.unwrap<bigintref>(tuples.get(reserves, 1))
 
     const totalSupply = liquidity$.get()
     if (bigints.eq(totalSupply, bigints.zero()))
-      return env.panic<packref>(texts.fromString("No liquidity"))
+      return env.panic<tupleref>(texts.fromString("No liquidity"))
 
     const balance = liquidity$.balanceOf(caller)
     if (bigints.lt(balance, liquidity))
-      return env.panic<packref>(
+      return env.panic<tupleref>(
         texts.fromString("Insufficient liquidity balance"),
       )
 
@@ -475,9 +476,9 @@ namespace liquidity$ {
     const amount1 = bigints.div(bigints.mul(liquidity, reserve1), totalSupply)
 
     if (bigints.lt(amount0, amount0_min))
-      return env.panic<packref>(texts.fromString("Insufficient amount0"))
+      return env.panic<tupleref>(texts.fromString("Insufficient amount0"))
     if (bigints.lt(amount1, amount1_min))
-      return env.panic<packref>(texts.fromString("Insufficient amount1"))
+      return env.panic<tupleref>(texts.fromString("Insufficient amount1"))
 
     const poolSession = pool_session$.get()
     token$.transfer(token0, poolSession, to, amount0)
@@ -488,7 +489,7 @@ namespace liquidity$ {
     liquidity$.setBalanceOf(caller, bigints.sub(balance, liquidity))
     liquidity$.set(bigints.sub(totalSupply, liquidity))
 
-    return packs.create2(amount0, amount1)
+    return tuples.create2(amount0, amount1)
   }
 }
 
@@ -512,17 +513,17 @@ namespace swap$ {
   export function quoteExactIn(
     token_in: textref,
     amount_in: bigintref,
-  ): packref {
+  ): tupleref {
     pool$.assertInitialized()
     amount$.assertNonNegative(amount_in)
 
     const tokens = pool$.tokens()
-    const token0 = packs.get<textref>(tokens, 0)
-    const token1 = packs.get<textref>(tokens, 1)
+    const token0 = wraps.unwrap<textref>(tuples.get(tokens, 0))
+    const token1 = wraps.unwrap<textref>(tuples.get(tokens, 1))
 
     const reserves = reserve$.get()
-    const reserve0 = packs.get<bigintref>(reserves, 0)
-    const reserve1 = packs.get<bigintref>(reserves, 1)
+    const reserve0 = wraps.unwrap<bigintref>(tuples.get(reserves, 0))
+    const reserve1 = wraps.unwrap<bigintref>(tuples.get(reserves, 1))
 
     const fee_bps = pool$.feeBps()
     const fee_denominator = pool$.feeDenominator()
@@ -550,10 +551,10 @@ namespace swap$ {
         fee_denominator,
       )
     } else {
-      return env.panic<packref>(texts.fromString("Invalid token_in"))
+      return env.panic<tupleref>(texts.fromString("Invalid token_in"))
     }
 
-    return packs.create2(token_out, amount_out)
+    return tuples.create2(token_out, amount_out)
   }
 
   /**
@@ -566,26 +567,26 @@ namespace swap$ {
    * @returns Pack containing (token_out, amount_out)
    */
   export function swapExactIn(
-    session: packref,
+    session: tupleref,
     token_in: textref,
     amount_in: bigintref,
     min_out: bigintref,
     to: textref,
-  ): packref {
+  ): tupleref {
     pool$.assertInitialized()
     amount$.assertNonNegative(amount_in)
     amount$.assertNonNegative(min_out)
 
     if (bigints.eq(amount_in, bigints.zero()))
-      return env.panic<packref>(texts.fromString("Invalid amount_in"))
+      return env.panic<tupleref>(texts.fromString("Invalid amount_in"))
 
     const tokens = pool$.tokens()
-    const token0 = packs.get<textref>(tokens, 0)
-    const token1 = packs.get<textref>(tokens, 1)
+    const token0 = wraps.unwrap<textref>(tuples.get(tokens, 0))
+    const token1 = wraps.unwrap<textref>(tuples.get(tokens, 1))
 
     const reserves = reserve$.get()
-    const reserve0 = packs.get<bigintref>(reserves, 0)
-    const reserve1 = packs.get<bigintref>(reserves, 1)
+    const reserve0 = wraps.unwrap<bigintref>(tuples.get(reserves, 0))
+    const reserve1 = wraps.unwrap<bigintref>(tuples.get(reserves, 1))
 
     const fee_bps = pool$.feeBps()
     const fee_denominator = pool$.feeDenominator()
@@ -600,7 +601,7 @@ namespace swap$ {
         bigints.eq(reserve0, bigints.zero()) ||
         bigints.eq(reserve1, bigints.zero())
       )
-        return env.panic<packref>(texts.fromString("Empty reserves"))
+        return env.panic<tupleref>(texts.fromString("Empty reserves"))
 
       amount_out = computeAmountOut(
         amount_in,
@@ -611,7 +612,7 @@ namespace swap$ {
       )
 
       if (bigints.lt(amount_out, min_out))
-        return env.panic<packref>(texts.fromString("Insufficient output"))
+        return env.panic<tupleref>(texts.fromString("Insufficient output"))
 
       const poolSession = pool_session$.get()
       const poolAddress = session$.addressOf(poolSession)
@@ -630,7 +631,7 @@ namespace swap$ {
         bigints.eq(reserve0, bigints.zero()) ||
         bigints.eq(reserve1, bigints.zero())
       )
-        return env.panic<packref>(texts.fromString("Empty reserves"))
+        return env.panic<tupleref>(texts.fromString("Empty reserves"))
 
       amount_out = computeAmountOut(
         amount_in,
@@ -641,7 +642,7 @@ namespace swap$ {
       )
 
       if (bigints.lt(amount_out, min_out))
-        return env.panic<packref>(texts.fromString("Insufficient output"))
+        return env.panic<tupleref>(texts.fromString("Insufficient output"))
 
       const poolSession = pool_session$.get()
       const poolAddress = session$.addressOf(poolSession)
@@ -654,10 +655,10 @@ namespace swap$ {
         bigints.add(reserve1, amount_in),
       )
     } else {
-      return env.panic<packref>(texts.fromString("Invalid token_in"))
+      return env.panic<tupleref>(texts.fromString("Invalid token_in"))
     }
 
-    return packs.create2(token_out, amount_out)
+    return tuples.create2(token_out, amount_out)
   }
 }
 
@@ -693,7 +694,8 @@ export function init(
  * @returns Address/ID of the newly created pool module
  */
 export function clone(creator: textref): textref {
-  return modules.create(modules.load(modules.self()), packs.create1(creator))
+  const code = modules.load(modules.self())
+  return modules.create(code, selfcheck$.salt(creator))
 }
 
 /**
@@ -703,13 +705,13 @@ export function clone(creator: textref): textref {
  * @returns Pack containing [token0_address, token1_address]
  * @throws "Pool is not initialized" if pool hasn't been initialized yet
  */
-export function tokens(): packref {
+export function tokens(): tupleref {
   const value = pool$.tokens()
-  return packs.create4(
+  return tuples.create4(
     DOMAIN_TAG("tokens_view"),
     VERSION(),
-    packs.get<textref>(value, 0),
-    packs.get<textref>(value, 1),
+    wraps.unwrap<textref>(tuples.get(value, 0)),
+    wraps.unwrap<textref>(tuples.get(value, 1)),
   )
 }
 
@@ -730,13 +732,13 @@ export function fee_bps(): bigintref {
  * @returns Pack containing [reserve0, reserve1] corresponding to [token0, token1]
  * @throws "Pool is not initialized" if pool hasn't been initialized yet
  */
-export function reserves(): packref {
+export function reserves(): tupleref {
   const value = reserve$.get()
-  return packs.create4(
+  return tuples.create4(
     DOMAIN_TAG("reserves_view"),
     VERSION(),
-    packs.get<bigintref>(value, 0),
-    packs.get<bigintref>(value, 1),
+    wraps.unwrap<bigintref>(tuples.get(value, 0)),
+    wraps.unwrap<bigintref>(tuples.get(value, 1)),
   )
 }
 
@@ -776,13 +778,13 @@ export function balance_of(owner: textref): bigintref {
 export function quote_swap_exact_in(
   token_in: textref,
   amount_in: bigintref,
-): packref {
+): tupleref {
   const value = swap$.quoteExactIn(token_in, amount_in)
-  return packs.create4(
+  return tuples.create4(
     DOMAIN_TAG("quote_swap_exact_in_view"),
     VERSION(),
-    packs.get<textref>(value, 0),
-    packs.get<bigintref>(value, 1),
+    wraps.unwrap<textref>(tuples.get(value, 0)),
+    wraps.unwrap<bigintref>(tuples.get(value, 1)),
   )
 }
 
@@ -806,14 +808,14 @@ export function quote_swap_exact_in(
  * @throws "Zero liquidity" if calculated liquidity is zero
  */
 export function add_liquidity(
-  session: packref,
+  session: tupleref,
   amount0_desired: bigintref,
   amount1_desired: bigintref,
   amount0_min: bigintref,
   amount1_min: bigintref,
   lp_min: bigintref,
   to: textref,
-): packref {
+): tupleref {
   const value = liquidity$.add_liquidity(
     session,
     amount0_desired,
@@ -823,12 +825,12 @@ export function add_liquidity(
     lp_min,
     to,
   )
-  return packs.create5(
+  return tuples.create5(
     DOMAIN_TAG("add_liquidity_view"),
     VERSION(),
-    packs.get<bigintref>(value, 0),
-    packs.get<bigintref>(value, 1),
-    packs.get<bigintref>(value, 2),
+    wraps.unwrap<bigintref>(tuples.get(value, 0)),
+    wraps.unwrap<bigintref>(tuples.get(value, 1)),
+    wraps.unwrap<bigintref>(tuples.get(value, 2)),
   )
 }
 
@@ -849,12 +851,12 @@ export function add_liquidity(
  * @throws "Insufficient amount0" or "Insufficient amount1" if slippage is too high
  */
 export function remove_liquidity(
-  session: packref,
+  session: tupleref,
   liquidity: bigintref,
   amount0_min: bigintref,
   amount1_min: bigintref,
   to: textref,
-): packref {
+): tupleref {
   const value = liquidity$.remove_liquidity(
     session,
     liquidity,
@@ -862,11 +864,11 @@ export function remove_liquidity(
     amount1_min,
     to,
   )
-  return packs.create4(
+  return tuples.create4(
     DOMAIN_TAG("remove_liquidity_view"),
     VERSION(),
-    packs.get<bigintref>(value, 0),
-    packs.get<bigintref>(value, 1),
+    wraps.unwrap<bigintref>(tuples.get(value, 0)),
+    wraps.unwrap<bigintref>(tuples.get(value, 1)),
   )
 }
 
@@ -888,24 +890,24 @@ export function remove_liquidity(
  * @throws "Insufficient output" if output amount < min_out (slippage too high)
  */
 export function swap_exact_in(
-  session: packref,
+  session: tupleref,
   token_in: textref,
   amount_in: bigintref,
   min_out: bigintref,
   to: textref,
-): packref {
+): tupleref {
   const value = swap$.swapExactIn(session, token_in, amount_in, min_out, to)
-  return packs.create4(
+  return tuples.create4(
     DOMAIN_TAG("swap_exact_in_view"),
     VERSION(),
-    packs.get<textref>(value, 0),
-    packs.get<bigintref>(value, 1),
+    wraps.unwrap<textref>(tuples.get(value, 0)),
+    wraps.unwrap<bigintref>(tuples.get(value, 1)),
   )
 }
 
 /**
  * Verify a pool session capability.
  */
-export function verify(session: packref): bool {
+export function verify(session: tupleref): bool {
   return pool_session$.verify(session)
 }

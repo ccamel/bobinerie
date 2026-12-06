@@ -9,13 +9,13 @@ class ByteWriter {
 
   writeUint32(value) {
     const bytes = new Uint8Array(4)
-    new DataView(bytes.buffer).setUint32(0, value, true)
+    new DataView(bytes.buffer).setUint32(0, value)
     this.#chunks.push(bytes)
   }
 
   writeFloat64(value) {
     const bytes = new Uint8Array(8)
-    new DataView(bytes.buffer).setFloat64(0, value, true)
+    new DataView(bytes.buffer).setFloat64(0, value)
     this.#chunks.push(bytes)
   }
 
@@ -44,6 +44,10 @@ class ByteReader {
     this.bytes = bytes
   }
 
+  get remaining() {
+    return this.bytes.length - this.#offset
+  }
+
   readUint8() {
     if (this.#offset + 1 > this.bytes.length)
       throw new Error("Unexpected end of packed data")
@@ -59,7 +63,7 @@ class ByteReader {
       this.bytes.buffer,
       this.bytes.byteOffset + this.#offset,
       4,
-    ).getUint32(0, true)
+    ).getUint32(0)
 
     this.#offset += 4
     return value
@@ -73,7 +77,7 @@ class ByteReader {
       this.bytes.buffer,
       this.bytes.byteOffset + this.#offset,
       8,
-    ).getFloat64(0, true)
+    ).getFloat64(0)
 
     this.#offset += 8
     return value
@@ -83,7 +87,7 @@ class ByteReader {
     if (this.#offset + length > this.bytes.length)
       throw new Error("Unexpected end of packed data")
 
-    const value = this.bytes.slice(this.#offset, this.#offset + length)
+    const value = this.bytes.subarray(this.#offset, this.#offset + length)
     this.#offset += length
     return value
   }
@@ -93,11 +97,11 @@ function encodeBigInt(value) {
   const absolute = value < 0n ? -value : value
   const hex = absolute.toString(16)
   const evenHex = hex.length % 2 === 0 ? hex : `0${hex}`
-  return evenHex === "00" ? new Uint8Array([0]) : hexToBytes(evenHex)
+  return hexToBytes(evenHex)
 }
 
 function decodeBigInt(negative, bytes) {
-  const absolute = bytes.length === 0 ? 0n : BigInt(`0x${bytesToHex(bytes)}`)
+  const absolute = BigInt(`0x${bytesToHex(bytes)}`)
   return negative ? -absolute : absolute
 }
 
@@ -146,6 +150,21 @@ function writeValue(writer, value) {
     return
   }
 
+  if (typeof value === "object") {
+    const entries = Object.entries(value)
+    writer.writeUint8(6)
+    writer.writeUint32(entries.length)
+
+    for (const [key, item] of entries) {
+      const bytes = new TextEncoder().encode(key)
+      writer.writeUint32(bytes.length)
+      writer.writeBytes(bytes)
+      writeValue(writer, item)
+    }
+
+    return
+  }
+
   throw new Error("Unknown pack value")
 }
 
@@ -170,6 +189,19 @@ function readValue(reader) {
 
     return values
   }
+  if (type === 6) {
+    const length = reader.readUint32()
+    const values = Object.create(null)
+
+    for (let i = 0; i < length; i++) {
+      const key = new TextDecoder().decode(
+        reader.readBytes(reader.readUint32()),
+      )
+      values[key] = readValue(reader)
+    }
+
+    return values
+  }
 
   throw new Error(`Unknown pack type: ${type}`)
 }
@@ -181,7 +213,10 @@ export function pack(value) {
 }
 
 export function unpack(bytes) {
-  return readValue(new ByteReader(bytes))
+  const reader = new ByteReader(bytes)
+  const value = readValue(reader)
+  if (reader.remaining) throw new Error("Unexpected trailing packed data")
+  return value
 }
 
 export function jsonify(value) {
@@ -194,6 +229,14 @@ export function jsonify(value) {
   if (typeof value === "bigint")
     return { type: "bigint", value: value.toString() }
   if (Array.isArray(value)) return { type: "array", value: value.map(jsonify) }
+
+  if (typeof value === "object")
+    return {
+      type: "record",
+      value: Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, jsonify(item)]),
+      ),
+    }
 
   throw new Error("Unknown pack value")
 }

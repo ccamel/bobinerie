@@ -1,23 +1,26 @@
 {
   "version": "5",
   "specifiers": {
-    "jsr:@hazae41/binary@^2.0.2": "2.0.2",
-    "jsr:@hazae41/cursor@^2.1.2": "2.1.3",
-    "jsr:@hazae41/cursor@^2.1.3": "2.1.3",
+    "npm:@hazae41/webpack@1.0.1": "1.0.1",
     "npm:ts-morph@24": "24.0.0"
   },
-  "jsr": {
-    "@hazae41/binary@2.0.2": {
-      "integrity": "abc4cb55cb369ef65cd1a485c8c682bcb13aaa4215add5cdea7dbea5b61dfb3b",
+  "npm": {
+    "@hazae41/binary@2.1.1": {
+      "integrity": "sha512-11y6aBgCNn8EjfmVftfI5ypPadS+cOLKFeGv2Pl1Xv0ZgJQK/nfxhhmlgUmEsufzRdes+tduYqb9iV016L49hg==",
       "dependencies": [
-        "jsr:@hazae41/cursor@^2.1.2"
+        "@hazae41/cursor"
       ]
     },
-    "@hazae41/cursor@2.1.3": {
-      "integrity": "2150ce228e488df80fd6c3d1b706ddb38728bc2f9ad87cd98c903499520eeaf0"
-    }
-  },
-  "npm": {
+    "@hazae41/cursor@2.2.0": {
+      "integrity": "sha512-ePzUdDC8oESC0dToycKMOEGXgQRlIUeJ6XOE6OWYnXy1+fwzGTACXn0RuZ+bnG6W9mZcBqQ90Yxdnhjsjl9EXA=="
+    },
+    "@hazae41/webpack@1.0.1": {
+      "integrity": "sha512-ub5ismhlW/DDMmYLTM8gVtvOp0zHoDod0afzbIpE3cV22RE1RbQ/T8agq6WHfwfJvySzhLWsVXMrFG0xnX70EQ==",
+      "dependencies": [
+        "@hazae41/binary",
+        "@hazae41/cursor"
+      ]
+    },
     "@ts-morph/common@0.25.0": {
       "integrity": "sha512-kMnZz+vGGHi4GoHnLmMhGNjm44kGtKUXGnOvrKmMwAuvNjM/PgKVGfUnL7IDvK7Jb2QQ82jq3Zmp04Gy+r3Dkg==",
       "dependencies": [
@@ -76,8 +79,7 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@hazae41/binary@^2.0.2",
-      "jsr:@hazae41/cursor@^2.1.3",
+      "npm:@hazae41/webpack@1.0.1",
       "npm:ts-morph@24"
     ]
   }

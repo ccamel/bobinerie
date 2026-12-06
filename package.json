@@ -4,6 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "postinstall": "test ! -d node_modules/@hazae41/bobine || git apply --reverse --check patches/bobine-0.1.13.patch 2>/dev/null || git apply patches/bobine-0.1.13.patch",
     "prepack": "npm run contracts:build",
     "produce": "npm run contracts:produce",
     "contract:build": ": \"${CONTRACT:?❌ CONTRACT is required (e.g. CONTRACT=mycontract)}\" && rm -rf ./contracts/$CONTRACT/out && npm run contract:asc && npm run contract:types",
@@ -16,6 +17,8 @@
     "execute:sign": "deno run -A ./run/src/mods/execute/sign/mod.ts",
     "sparks:generate": "deno run -A ./run/src/mods/tools/generate_sparks.ts",
     "keygen": "deno run -A ./run/src/mods/keygen/mod.ts",
+    "auth:build": "deno x asc ./fixtures/ed25519.ts -o ./out/ed25519.wasm --runtime stub --enable reference-types",
+    "serve": "deno run -A ./node_modules/@hazae41/turbine/out/mod.js serve",
     "docs": "npm run contracts:docs && npm run docs:catalog",
     "contract:docs": ": \"${CONTRACT:?❌ CONTRACT is required (e.g. CONTRACT=mycontract)}\" && deno run -A ./run/src/mods/docs/contract/mod.ts",
     "contracts:docs": "for dir in contracts/*/; do CONTRACT=$(basename \"$dir\") npm run contract:docs || exit 1; done",
@@ -34,18 +37,17 @@
     "c8": "^12.0.0",
     "@commitlint/cli": "^21.0.2",
     "@cucumber/cucumber": "^13.2.1",
-    "@hazae41/bobine": "0.1.8",
-    "@hazae41/stdbob": "^0.1.3",
+    "@hazae41/bobine": "0.1.13",
+    "@hazae41/stdbob": "0.1.7",
+    "@hazae41/turbine": "0.1.8",
     "@types/node": "^26.2.0",
     "assemblyscript": "^0.28.9",
     "ts-node": "^10.9.2",
     "tsx": "^4.19.2",
     "typescript": "^7.0.2"
   },
-  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
   "dependencies": {
-    "@hazae41/binary": "2.1.1",
-    "@hazae41/cursor": "^2.1.3"
+    "@hazae41/webpack": "1.0.1"
   },
   "overrides": {
     "c8": {

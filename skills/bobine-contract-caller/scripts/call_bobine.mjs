@@ -8,9 +8,18 @@ if (!options.server || !options.module || !options.method) {
   usageAndExit("Missing required call arguments", CALL_USAGE)
 }
 
-if (options["auth-module"] && (!options.sigkey || !options.pubkey)) {
+if (
+  (options["auth-module"] ||
+    options.sigkey ||
+    options.pubkey ||
+    options.chain) &&
+  (!options["auth-module"] ||
+    !options.sigkey ||
+    !options.pubkey ||
+    !options.chain)
+) {
   usageAndExit(
-    "Signed calls require --auth-module, --sigkey, and --pubkey together",
+    "Signed calls require --auth-module, --sigkey, --pubkey, and --chain together",
     CALL_USAGE,
   )
 }
@@ -19,6 +28,7 @@ try {
   const params = parseParams(options.params)
   const callOptions = {
     server: options.server,
+    chain: options.chain,
     sparkHex: options["spark-hex"],
     sparkEffort: options["spark-effort"],
   }

@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, sign } from "node:crypto"
+import { createPrivateKey, randomUUID, sign } from "node:crypto"
 
 import { generateSpark } from "./effort.mjs"
 import { bytesToHex, hexToBytes } from "./hex.mjs"
@@ -6,22 +6,14 @@ import { jsonify, pack, unpack } from "./packed.mjs"
 
 const DEFAULT_SPARK_EFFORT = 1048576n
 
-function loadServer(server) {
-  if (!server) throw new Error("Missing required server argument")
-  return server
-}
-
 async function loadSpark({ sparkHex, sparkEffort }) {
-  const predefined = sparkHex
-  if (predefined) {
-    return { sparkHex: predefined, sparkBytes: hexToBytes(predefined) }
+  if (sparkHex !== undefined) {
+    if (!/^[0-9a-f]{64}$/i.test(sparkHex))
+      throw new Error("--spark-hex must contain exactly 32 bytes of hex")
+    return sparkHex.toLowerCase()
   }
 
-  const effortRaw = sparkEffort ?? DEFAULT_SPARK_EFFORT.toString()
-  const target = BigInt(effortRaw)
-  const sparkBytes = await generateSpark(target)
-
-  return { sparkHex: bytesToHex(sparkBytes), sparkBytes }
+  return bytesToHex(await generateSpark(sparkEffort ?? DEFAULT_SPARK_EFFORT))
 }
 
 async function decodeError(response) {
@@ -32,63 +24,77 @@ async function decodeError(response) {
   }
 }
 
-export async function execute(module, method, params, options = {}) {
-  const server = loadServer(options.server)
-  const { sparkHex, sparkBytes } = await loadSpark(options)
-
-  const body = new FormData()
-  body.append("module", module)
-  body.append("method", method)
-  body.append("params", new Blob([Buffer.from(pack(params))]))
-  body.append("effort", new Blob([Buffer.from(sparkBytes)]))
-
-  const response = await fetch(new URL("/api/execute", server), {
+async function executeProof(module, method, params, options) {
+  const server = new URL(options.server)
+  const sparkHex = await loadSpark(options)
+  const id = randomUUID()
+  const response = await fetch(server, {
     method: "POST",
-    body,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      method: "bob_execute",
+      params: [module, method, bytesToHex(pack(params)), sparkHex],
+    }),
   })
 
   if (!response.ok) {
     const details = await decodeError(response)
     throw new Error(
-      `Failed Bobine execute request (${response.status} ${response.statusText}): ${details}`,
+      `Failed Turbine bob_execute request (${response.status} ${response.statusText}): ${details}`,
     )
   }
 
-  const proofBytes = new Uint8Array(await response.arrayBuffer())
-  const proof = unpack(proofBytes)
+  const rpc = await response.json()
+  if (rpc?.jsonrpc !== "2.0" || rpc.id !== id)
+    throw new Error("Unexpected Turbine JSON-RPC response")
 
-  if (!Array.isArray(proof) || proof.length < 5) {
-    throw new Error("Unexpected Bobine proof payload")
+  if (rpc.error) {
+    const { code, message, data } = rpc.error
+    const details = data === undefined ? "" : `: ${JSON.stringify(data)}`
+    throw new Error(
+      `Turbine ${module}.${method} failed (${code}): ${message}${details}`,
+    )
   }
 
-  const [logs, _reads, _writes, returned, reportedSparks] = proof
+  if (typeof rpc.result !== "string")
+    throw new Error("Turbine bob_execute did not return packed proof hex")
 
-  if (!Array.isArray(logs) || typeof reportedSparks !== "bigint") {
-    throw new Error("Unexpected Bobine proof tuple shape")
-  }
+  const proof = unpack(hexToBytes(rpc.result))
+  if (
+    !Array.isArray(proof?.logs) ||
+    proof.logs.some((log) => typeof log !== "string") ||
+    typeof proof.sparks !== "bigint" ||
+    !Object.hasOwn(proof, "result")
+  )
+    throw new Error("Unexpected Turbine proof record")
 
   return {
-    logs: logs.map((log) => {
-      if (typeof log !== "string")
-        throw new Error("Unexpected non-string log entry")
-
-      return log
-    }),
-    returned: jsonify(returned),
+    logs: proof.logs,
+    result: proof.result,
+    sparks: proof.sparks,
     sparkHex,
-    reportedSparks: reportedSparks.toString(),
   }
 }
 
-export function deriveSessionAddress(authModule, publicKeyHex) {
-  const sessionBytes = pack([authModule, hexToBytes(publicKeyHex)])
-  const digest = createHash("sha256").update(Buffer.from(sessionBytes)).digest()
-  return bytesToHex(new Uint8Array(digest))
+function formatResult(proof, returned) {
+  return {
+    logs: proof.logs,
+    returned: jsonify(returned),
+    sparkHex: proof.sparkHex,
+    reportedSparks: proof.sparks.toString(),
+  }
+}
+
+export async function execute(module, method, params, options) {
+  const proof = await executeProof(module, method, params, options)
+  return formatResult(proof, proof.result)
 }
 
 function importEd25519PrivateKey(privateKeyHex) {
   return createPrivateKey({
-    key: Buffer.from(hexToBytes(privateKeyHex)),
+    key: hexToBytes(privateKeyHex),
     format: "der",
     type: "pkcs8",
   })
@@ -101,38 +107,35 @@ export async function signEd25519Call(
   params,
   privateKeyHex,
   publicKeyHex,
-  options = {},
+  options,
 ) {
+  const { chain, server, sparkEffort } = options
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(chain))
+    throw new Error("--chain must be the UUID from Turbine's config.json")
+
   const privateKey = importEd25519PrivateKey(privateKeyHex)
   const publicKey = hexToBytes(publicKeyHex)
 
-  const sessionAddress = deriveSessionAddress(authModule, publicKeyHex)
-  const nonceResult = await execute(
-    authModule,
-    "get_nonce",
-    [sessionAddress],
-    options,
-  )
+  const nonceProof = await executeProof(authModule, "nonce", [publicKey], {
+    server,
+    sparkEffort,
+  })
+  const nonce = nonceProof.result
+  if (typeof nonce !== "bigint")
+    throw new Error("Auth module nonce did not return a bigint")
 
-  if (nonceResult.returned.type !== "bigint") {
-    throw new Error("Auth module get_nonce did not return a bigint")
-  }
+  const message = pack([chain, targetModule, method, params, nonce])
 
-  const nonce = BigInt(nonceResult.returned.value)
-  const message = pack([
-    "17fa1cb5-c5af-4cfd-9bea-1a36590b890d",
-    targetModule,
-    method,
-    params,
-    nonce,
-  ])
+  const signature = sign(null, message, privateKey)
 
-  const signature = new Uint8Array(sign(null, Buffer.from(message), privateKey))
-
-  return await execute(
+  const proof = await executeProof(
     authModule,
     "call",
     [targetModule, method, params, publicKey, signature],
     options,
   )
+  if (!Array.isArray(proof.result) || proof.result.length !== 1)
+    throw new Error("Expected one outer wrap from the Ed25519 auth module")
+
+  return formatResult(proof, proof.result[0])
 }

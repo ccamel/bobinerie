@@ -5,13 +5,14 @@ import {
   blobs,
   env,
   modules,
-  packref,
-  packs,
-  refs,
+  pointers,
   sha256,
   storage,
   textref,
   texts,
+  tupleref,
+  tuples,
+  wraps,
 } from "@hazae41/stdbob"
 
 const DOMAIN = "bobine.forth"
@@ -21,14 +22,14 @@ function panic<T>(message: string): T {
 }
 
 namespace selfcheck$ {
+  export function salt(creator: textref): blobref {
+    return blobs.encode(tuples.create1(creator))
+  }
+
   export function expected(creator: textref): textref {
-    return blobs.toBase16(
-      sha256.digest(
-        blobs.encode(
-          packs.create2(modules.load(modules.self()), packs.create1(creator)),
-        ),
-      ),
-    )
+    const code = modules.load(modules.self())
+    const preimage = blobs.encode(tuples.create2(code, salt(creator)))
+    return blobs.toBase16(sha256.digest(preimage))
   }
 
   export function assert(creator: textref): void {
@@ -1099,11 +1100,11 @@ namespace format$ {
 
 namespace vm$ {
   function toBigint(value: i32): bigintref {
-    return changetype<bigintref>(refs.denumerize(value))
+    return wraps.unwrap<bigintref>(pointers.denumerize(value))
   }
 
   function toRef(value: bigintref): i32 {
-    return refs.numerize(value)
+    return pointers.numerize(value)
   }
 
   function assertStackSize(stack: Array<i32>, size: i32): void {
@@ -1123,43 +1124,43 @@ namespace vm$ {
     if (bigints.eq(value, bigints.zero())) panic<void>(message)
   }
 
-  function readInputStack(inputStack: packref): Array<i32> {
+  function readInputStack(inputStack: tupleref): Array<i32> {
     if (!inputStack) return [] as i32[]
 
-    const length = packs.length(inputStack)
+    const length = tuples.length(inputStack)
     const values = new Array<i32>(length)
 
     for (let i = 0; i < length; i++) {
-      values[i] = toRef(packs.get<bigintref>(inputStack, i))
+      values[i] = toRef(wraps.unwrap<bigintref>(tuples.get(inputStack, i)))
     }
 
     return values
   }
 
-  function chunk(values: Array<i32>, start: i32, count: i32): packref {
+  function chunk(values: Array<i32>, start: i32, count: i32): tupleref {
     switch (count) {
       case 1:
-        return packs.create1(toBigint(values[start]))
+        return tuples.create1(toBigint(values[start]))
       case 2:
-        return packs.create2(
+        return tuples.create2(
           toBigint(values[start]),
           toBigint(values[start + 1]),
         )
       case 3:
-        return packs.create3(
+        return tuples.create3(
           toBigint(values[start]),
           toBigint(values[start + 1]),
           toBigint(values[start + 2]),
         )
       case 4:
-        return packs.create4(
+        return tuples.create4(
           toBigint(values[start]),
           toBigint(values[start + 1]),
           toBigint(values[start + 2]),
           toBigint(values[start + 3]),
         )
       case 5:
-        return packs.create5(
+        return tuples.create5(
           toBigint(values[start]),
           toBigint(values[start + 1]),
           toBigint(values[start + 2]),
@@ -1167,7 +1168,7 @@ namespace vm$ {
           toBigint(values[start + 4]),
         )
       case 6:
-        return packs.create6(
+        return tuples.create6(
           toBigint(values[start]),
           toBigint(values[start + 1]),
           toBigint(values[start + 2]),
@@ -1176,7 +1177,7 @@ namespace vm$ {
           toBigint(values[start + 5]),
         )
       case 7:
-        return packs.create7(
+        return tuples.create7(
           toBigint(values[start]),
           toBigint(values[start + 1]),
           toBigint(values[start + 2]),
@@ -1186,7 +1187,7 @@ namespace vm$ {
           toBigint(values[start + 6]),
         )
       case 8:
-        return packs.create8(
+        return tuples.create8(
           toBigint(values[start]),
           toBigint(values[start + 1]),
           toBigint(values[start + 2]),
@@ -1197,7 +1198,7 @@ namespace vm$ {
           toBigint(values[start + 7]),
         )
       case 9:
-        return packs.create9(
+        return tuples.create9(
           toBigint(values[start]),
           toBigint(values[start + 1]),
           toBigint(values[start + 2]),
@@ -1209,17 +1210,17 @@ namespace vm$ {
           toBigint(values[start + 8]),
         )
       default:
-        return panic<packref>("Invalid output stack")
+        return panic<tupleref>("Invalid output stack")
     }
   }
 
-  function writeOutputStack(values: Array<i32>): packref {
+  function writeOutputStack(values: Array<i32>): tupleref {
     if (values.length < 1) return null
 
     return buildPack(values, 0, values.length)
   }
 
-  function buildPack(values: Array<i32>, start: i32, end: i32): packref {
+  function buildPack(values: Array<i32>, start: i32, end: i32): tupleref {
     const len = end - start
 
     if (len <= 0) return null
@@ -1233,7 +1234,7 @@ namespace vm$ {
     if (!left) return right
     if (!right) return left
 
-    return packs.concat(left, right)
+    return tuples.concat(left, right)
   }
 
   function readConstant(
@@ -1256,7 +1257,7 @@ namespace vm$ {
     return cache[index]
   }
 
-  export function run(program: blobref, inputStack: packref): packref {
+  export function run(program: blobref, inputStack: tupleref): tupleref {
     const bytes = format$.load(program)
     const codeOffset = format$.codeOffset(bytes)
     const codeLen = format$.codeLen(bytes)
@@ -1276,7 +1277,7 @@ namespace vm$ {
 
     while (true) {
       if (ip < 0 || ip >= codeLen)
-        return panic<packref>("Invalid instruction pointer")
+        return panic<tupleref>("Invalid instruction pointer")
 
       const opcode = format$.readOpcodeAt(bytes, codeOffset, ip)
 
@@ -1439,14 +1440,14 @@ namespace vm$ {
           break
         }
         case dictionary$.Opcode.RET: {
-          if (calls.length < 1) return panic<packref>("Empty return stack")
+          if (calls.length < 1) return panic<tupleref>("Empty return stack")
           ip = calls.pop()
           break
         }
         case dictionary$.Opcode.HALT:
           return writeOutputStack(stack)
         default:
-          return panic<packref>("Invalid opcode")
+          return panic<tupleref>("Invalid opcode")
       }
     }
   }
@@ -1475,13 +1476,13 @@ namespace program$ {
   export function readSourceHash(): textref {
     const found = storage.get(SOURCE_HASH_KEY())
     if (!found) return null
-    return packs.get<textref>(found, 0)
+    return wraps.unwrap<textref>(found)
   }
 
   export function readBlobHash(): textref {
     const found = storage.get(BLOB_HASH_KEY())
     if (!found) return null
-    return packs.get<textref>(found, 0)
+    return wraps.unwrap<textref>(found)
   }
 
   export function assertInitialized(): void {
@@ -1491,7 +1492,7 @@ namespace program$ {
   export function readBlob(): blobref {
     const found = storage.get(PROGRAM_BLOB_KEY())
     if (!found) return panic<blobref>("Program not initialized")
-    return packs.get<blobref>(found, 0)
+    return wraps.unwrap<blobref>(found)
   }
 }
 
@@ -1516,7 +1517,7 @@ namespace forth$ {
     return program$.readBlobHash()
   }
 
-  export function run(inputStack: packref): packref {
+  export function run(inputStack: tupleref): tupleref {
     program$.assertInitialized()
     const program = program$.readBlob()
     return vm$.run(program, inputStack)
@@ -1530,7 +1531,8 @@ namespace forth$ {
  * @returns The new module address/id.
  */
 export function clone(creator: textref): textref {
-  return modules.create(modules.load(modules.self()), packs.create1(creator))
+  const code = modules.load(modules.self())
+  return modules.create(code, selfcheck$.salt(creator))
 }
 
 /**
@@ -1590,6 +1592,6 @@ export function blob_hash(): textref {
  * @throws Error("Division by zero") if `/` is executed with a zero divisor.
  * @throws Error("Modulo by zero") if `MOD` is executed with a zero divisor.
  */
-export function run(input_stack: packref): packref {
+export function run(input_stack: tupleref): tupleref {
   return forth$.run(input_stack)
 }

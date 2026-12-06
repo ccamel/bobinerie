@@ -1,6 +1,6 @@
 # Bobine Canonical Pack Encoding Specification (CPES)
 
-This document defines a **canonical** and **opiniated** way to encode `packref` values in Bobine smart contracts. It is designed to keep encoding **deterministic**, **versioned**, and **hash-friendly** across all contracts.
+This document defines a canonical way to encode `tupleref` values in Bobine smart contracts. It is designed to keep encoding **deterministic**, **versioned**, and **hash-friendly** across all contracts.
 
 Normative keywords: **MUST**, **SHOULD**, **MAY**.
 
@@ -8,7 +8,7 @@ Normative keywords: **MUST**, **SHOULD**, **MAY**.
 
 ## Scope
 
-CPES applies to every structured value encoded as a `packref` that is:
+CPES applies to every structured value encoded as a `tupleref` that is:
 
 - passed across a module boundary (as input or output),
 - exposed as part of a public interface (return values, events, docs),
@@ -20,7 +20,7 @@ Internal storage is out of scope unless it becomes observable through one of the
 
 ## 2. Definitions
 
-- **Pack tuple**: a positional list encoded with `packs.createN(...)`.
+- **Pack tuple**: a positional list constructed with `tuples.createN(...)`.
 - **tag**: a string identifying the tuple type.
 - **domain**: a stable namespace for a contract.
 - **version**: a positive integer defining the tuple schema version.
@@ -219,7 +219,7 @@ Use an intent tuple for executable actions/messages:
 - `1: 1`
 - `2: target` (textref)
 - `3: method` (textref)
-- `4: args` (packref)
+- `4: args` (tupleref)
 - `5: nonce` (bigintref, optional but recommended)
   `]`
 

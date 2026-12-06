@@ -2,13 +2,14 @@ name: Deploy Contracts
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "contracts/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/deploy.yml"
+    inputs:
+      garage:
+        description: Turbine garage
+        required: true
+        type: choice
+        options:
+          - garage-hazae41-bob0
+          - garage-ccamel-bob0
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -20,13 +21,10 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-22.04
-    strategy:
-      max-parallel: 1
-      matrix:
-        environment:
-          - garage-hazae41-bob0
-          - garage-ccamel-bob0
-    environment: ${{ matrix.environment }}
+    if: github.ref == 'refs/heads/main'
+    environment: ${{ inputs.garage }}
+    env:
+      BOBINE: ${{ inputs.garage }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,13 +55,11 @@ jobs:
             echo '{"bobines":{}}' > deployment.json
           fi
           # Initialize bobine entry if not exists
-          BOBINE="${{ matrix.environment }}"
           jq --arg bobine "$BOBINE" '.bobines[$bobine] = (.bobines[$bobine] // {"contracts":{}})' deployment.json > deployment.tmp.json
           mv deployment.tmp.json deployment.json
 
       - name: Deploy all contracts
         run: |
-          BOBINE="${{ matrix.environment }}"
           for dir in contracts/*/; do
             CONTRACT=$(basename "$dir")
             echo "🚀 Producing $CONTRACT..."

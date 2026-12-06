@@ -143,7 +143,23 @@ nix develop
 npm ci
 ```
 
-Configure your Bobine server in `.env.local` (optional):
+The contracts target the [Bobine](https://github.com/hazae41/bobine) WASM runtime.
+The deployment and call tools use [Turbine](https://github.com/hazae41/turbine)
+over JSON-RPC. `npm ci` installs the versions tested together in CI.
+
+`npm ci` applies a [local patch](patches/bobine-0.1.13.patch) to Bobine 0.1.13.
+It preserves early worker replies and transports Ed25519 verification results
+as WASM `i32` values because the worker codec cannot serialize booleans. A
+remote Turbine instance on this Bobine version needs the same fixes.
+
+Start a local Turbine instance and leave it running:
+
+```bash
+npm run serve -- ./out/turbine --port=8080
+```
+
+The CLI defaults to `http://localhost:8080`. To use another Turbine instance,
+set `SERVER` in `.env.local`:
 
 ```env
 SERVER=http://localhost:8080
@@ -151,17 +167,14 @@ SERVER=http://localhost:8080
 
 ### Quick Start
 
-Compile all contracts:
+Build and deploy the example contract:
 
 ```bash
-npm run prepack
-```
-
-Deploy a contract:
-
-```bash
-CONTRACT=say-my-name npm run contract:produce
-# Returns: { address: "3ca2c27f..." }
+CONTRACT=say-my-name npm run contract:build
+ADDRESS=$(CONTRACT=say-my-name npm -s run contract:produce)
+npm run execute -- "$ADDRESS" say_my_name text:Alice
+npm run execute -- "$ADDRESS" say_my_name text:Bob
+# The second call returns Alice.
 ```
 
 Other common tasks:
@@ -169,14 +182,23 @@ Other common tasks:
 - Build a single contract: `CONTRACT=say-my-name npm run contract:build`
 - Produce all contracts: `npm run produce`
 - Generate docs: `npm run docs`
-- Run local E2E tests: `npm run test` (starts a temporary Bobine instance automatically)
+- Run local E2E tests: `npm test` (starts a fresh Turbine instance per scenario)
 - Run tests with coverage: `npm run test:coverage` (measures test infrastructure, not WASM contract code)
 
-Execute a contract method:
+### Signed calls
+
+Build and deploy the [OpenBob Ed25519 module](https://github.com/hazae41/openbob/tree/6e4b602b9517873dbe3a075f7698f42bdd7d85a2/mods/ed25519)
+adapted to the current runtime ABI. Save the address printed by the deploy command:
 
 ```bash
-npm run execute 3ca2c27f... sayMyName text:"Alice"
+npm run auth:build
+deno run -A ./run/src/mods/produce/mod.ts ./out/ed25519.wasm
+npm run keygen
 ```
+
+Copy `SIGKEY` and `PUBKEY` from `keygen` to `.env.local` and set `CHAIN` to
+the `uuid` in the Turbine node’s `config.json` (`./out/turbine/config.json`
+for the local example). Keep `.env.local` private.
 
 ## Avis aux artisans
 

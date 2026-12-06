@@ -1,15 +1,17 @@
 import {
   bigintref,
   bigints,
+  blobref,
   blobs,
   env,
   modules,
-  packref,
-  packs,
   sha256,
   storage,
   textref,
   texts,
+  tupleref,
+  tuples,
+  wraps,
 } from "@hazae41/stdbob"
 
 const DOMAIN = "bobine.token-fungible"
@@ -17,15 +19,14 @@ const DOMAIN = "bobine.token-fungible"
 namespace session$ {
   const VERIFY_METHOD = (): textref => texts.fromString("verify")
 
-  export function addressOf(session: packref): textref {
+  export function addressOf(session: tupleref): textref {
     return blobs.toBase16(sha256.digest(blobs.encode(session)))
   }
 
-  export function assert(session: packref): textref {
-    const module = packs.get<textref>(session, 0)
-    const verified = packs.get<bool>(
-      modules.call(module, VERIFY_METHOD(), packs.create1(session)),
-      0,
+  export function assert(session: tupleref): textref {
+    const module = wraps.unwrap<textref>(tuples.get(session, 0))
+    const verified = wraps.unwrap<bool>(
+      modules.call(module, VERIFY_METHOD(), tuples.create1(session)),
     )
 
     if (!verified)
@@ -45,7 +46,7 @@ namespace owner$ {
 
     if (!found) return texts.fromString(ZERO_ADDRESS)
 
-    return packs.get<textref>(found, 0)
+    return wraps.unwrap<textref>(found)
   }
 
   export function set(address: textref): void {
@@ -73,15 +74,15 @@ namespace balance$ {
   const BALANCE_KEY = (): textref => texts.fromString(`${DOMAIN}/state/balance`)
 
   export function get(address: textref): bigintref {
-    const found = storage.get(packs.create2(BALANCE_KEY(), address))
+    const found = storage.get(tuples.create2(BALANCE_KEY(), address))
 
     if (!found) return bigints.zero()
 
-    return packs.get<bigintref>(found, 0)
+    return wraps.unwrap<bigintref>(found)
   }
 
   export function set(address: textref, value: bigintref): void {
-    storage.set(packs.create2(BALANCE_KEY(), address), value)
+    storage.set(tuples.create2(BALANCE_KEY(), address), value)
   }
 
   export function credit(address: textref, amount: bigintref): void {
@@ -107,11 +108,11 @@ namespace allowance$ {
     texts.fromString(`${DOMAIN}/state/allowance`)
 
   export function get(owner: textref, spender: textref): bigintref {
-    const found = storage.get(packs.create3(ALLOWANCE_KEY(), owner, spender))
+    const found = storage.get(tuples.create3(ALLOWANCE_KEY(), owner, spender))
 
     if (!found) return bigints.zero()
 
-    return packs.get<bigintref>(found, 0)
+    return wraps.unwrap<bigintref>(found)
   }
 
   export function set(
@@ -119,7 +120,7 @@ namespace allowance$ {
     spender: textref,
     value: bigintref,
   ): void {
-    storage.set(packs.create3(ALLOWANCE_KEY(), owner, spender), value)
+    storage.set(tuples.create3(ALLOWANCE_KEY(), owner, spender), value)
   }
 
   export function approve(
@@ -166,7 +167,7 @@ namespace supply$ {
   export function get(): bigintref {
     const found = storage.get(KEY())
     if (!found) return bigints.zero()
-    return packs.get<bigintref>(found, 0)
+    return wraps.unwrap<bigintref>(found)
   }
 
   function set(value: bigintref): void {
@@ -190,14 +191,14 @@ namespace supply$ {
 }
 
 namespace selfcheck$ {
+  export function salt(creator: textref): blobref {
+    return blobs.encode(tuples.create1(creator))
+  }
+
   export function expected(creator: textref): textref {
-    return blobs.toBase16(
-      sha256.digest(
-        blobs.encode(
-          packs.create2(modules.load(modules.self()), packs.create1(creator)),
-        ),
-      ),
-    )
+    const code = modules.load(modules.self())
+    const preimage = blobs.encode(tuples.create2(code, salt(creator)))
+    return blobs.toBase16(sha256.digest(preimage))
   }
 
   export function assert(creator: textref): void {
@@ -277,7 +278,8 @@ namespace token$ {
  * @returns The new module address/id.
  */
 export function clone(creator: textref): textref {
-  return modules.create(modules.load(modules.self()), packs.create1(creator))
+  const code = modules.load(modules.self())
+  return modules.create(code, selfcheck$.salt(creator))
 }
 
 /**
@@ -317,7 +319,7 @@ export function balance(target: textref): bigintref {
  * @throws Error("Unauthorized") if the caller is not the owner.
  */
 export function mint(
-  session: packref,
+  session: tupleref,
   target: textref,
   amount: bigintref,
 ): void {
@@ -359,7 +361,7 @@ export function allowance(owner: textref, spender: textref): bigintref {
  * @throws Error("Must reset allowance to 0 before changing") if the safety rule is violated.
  */
 export function approve(
-  session: packref,
+  session: tupleref,
   spender: textref,
   amount: bigintref,
 ): void {
@@ -382,7 +384,7 @@ export function approve(
  * @throws Error("Insufficient balance") if owner's balance is smaller than amount.
  */
 export function transfer_from(
-  session: packref,
+  session: tupleref,
   owner: textref,
   target: textref,
   amount: bigintref,
@@ -402,7 +404,7 @@ export function transfer_from(
  * @throws Error("Invalid session") if the session is not verified.
  * @throws Error("Insufficient balance") if balance is smaller than amount.
  */
-export function burn(session: packref, amount: bigintref): void {
+export function burn(session: tupleref, amount: bigintref): void {
   const caller = session$.assert(session)
   token$.burn(caller, amount)
 }
@@ -420,7 +422,7 @@ export function burn(session: packref, amount: bigintref): void {
  * @throws Error("Insufficient balance") if caller balance is smaller than amount.
  */
 export function transfer(
-  session: packref,
+  session: tupleref,
   target: textref,
   amount: bigintref,
 ): void {

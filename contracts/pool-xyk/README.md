@@ -4,11 +4,6 @@ XYK (constant-product) AMM pool for two fungible tokens: add/remove liquidity, s
 
 <!-- DEPLOYMENTS:START -->
 
-## Deployments
-
-- **garage-hazae41-bob0**: `0bc021caa8ca667c12297cc33642cbc7e93b43a46aad70392b6df8418119fe1e`
-- **garage-ccamel-bob0**: `0bc021caa8ca667c12297cc33642cbc7e93b43a46aad70392b6df8418119fe1e`
-
 <!-- DEPLOYMENTS:END -->
 
 ## Usage Scenarios

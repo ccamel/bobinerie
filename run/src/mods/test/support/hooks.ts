@@ -1,43 +1,13 @@
 import { spawn } from "node:child_process"
 import { once } from "node:events"
-import { existsSync } from "node:fs"
-import { mkdir, rm } from "node:fs/promises"
-import { resolve } from "node:path"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { After, Before, Status } from "@cucumber/cucumber"
 import { BOBINE_PORT, BobineWorld } from "./world.ts"
 
-const BOBINE_FOLDER = "./out/bobine_test_instance"
-const BOBINE_ED25519_PRIVATE_KEY_HEX =
-  "302e020100300506032b6570042204204a0992d1ed93923ba4886efa0a27c4ad3d4228c7c4a4dfcd6ffc42dc8fd34c6a"
-const BOBINE_ED25519_PUBLIC_KEY_HEX =
-  "5a7f02ea2f4369c0de9cc8e0f2f7dd08ffee5395bb75bc736b67e9f791bc11aa"
-const BOBINE_URL = `http://localhost:${BOBINE_PORT}`
-const BOBINE_ENTRY_PATH = resolve(
-  process.cwd(),
-  "node_modules",
-  "@hazae41",
-  "bobine",
-  "out",
-  "mod.js",
-)
-
-function resolveBobineCommand(): { command: string; args: string[] } {
-  const baseArgs = ["serve", `--port=${BOBINE_PORT}`, "--dev"]
-  const override = process.env.BOBINE_BIN
-  if (override) {
-    return { command: override, args: baseArgs }
-  }
-  if (existsSync(BOBINE_ENTRY_PATH)) {
-    return {
-      command: "deno",
-      args: ["run", "-A", BOBINE_ENTRY_PATH, ...baseArgs],
-    }
-  }
-  return {
-    command: "deno",
-    args: ["run", "-A", "npm:@hazae41/bobine@0.0.22", ...baseArgs],
-  }
-}
+const TURBINE_ENTRY = fileURLToPath(import.meta.resolve("@hazae41/turbine"))
 
 /**
  * Start a fresh Bobine instance for each scenario
@@ -48,27 +18,25 @@ Before(
     this.reset()
     const featureName = gherkinDocument?.feature?.name ?? "Unknown feature"
     console.log(`📽️ Scenario starting: ${featureName} / ${pickle.name}`)
-    console.log(`🚀 Starting Bobine instance on port ${BOBINE_PORT}...`)
+    console.log(`🚀 Starting Turbine on port ${BOBINE_PORT}...`)
 
-    await rm(BOBINE_FOLDER, { recursive: true, force: true })
-    await mkdir(BOBINE_FOLDER, { recursive: true })
-    await mkdir(`${BOBINE_FOLDER}/scripts`, { recursive: true })
+    this.dataDir = await mkdtemp(join(tmpdir(), "bobinerie-"))
+    const turbine = spawn(
+      "deno",
+      [
+        "run",
+        "-A",
+        TURBINE_ENTRY,
+        "serve",
+        this.dataDir,
+        `--port=${BOBINE_PORT}`,
+        "--dev",
+      ],
+      { stdio: "pipe", detached: true },
+    )
+    this.bobineProcess = turbine
 
-    const { command, args } = resolveBobineCommand()
-
-    this.bobineProcess = spawn(command, args, {
-      stdio: "pipe",
-      detached: true,
-      env: {
-        ...process.env,
-        PORT: `${BOBINE_PORT}`,
-        DATABASE_PATH: `${BOBINE_FOLDER}/bobine.db`,
-        SCRIPTS_PATH: `${BOBINE_FOLDER}/scripts`,
-        ED25519_PRIVATE_KEY_HEX: BOBINE_ED25519_PRIVATE_KEY_HEX,
-        ED25519_PUBLIC_KEY_HEX: BOBINE_ED25519_PUBLIC_KEY_HEX,
-      },
-    })
-
+    const spawned = once(turbine, "spawn")
     if (this.bobineProcess.stdout) {
       this.bobineProcess.stdout.on("data", (data) => {
         console.log(`[Bobine] ${data.toString().trim()}`)
@@ -80,15 +48,12 @@ Before(
         console.log(`[Bobine] ${data.toString().trim()}`)
       })
     }
+    await spawned
+    await waitForBobine(this.serverUrl, turbine)
+    const config = await readFile(join(this.dataDir, "config.json"), "utf8")
+    this.chainId = JSON.parse(config).uuid
 
-    try {
-      await waitForBobine(BOBINE_URL, 30000)
-    } catch (err) {
-      await stopBobineProcess(this)
-      throw err
-    }
-
-    console.log(`✅ Bobine instance ready (pid: ${this.bobineProcess.pid})`)
+    console.log(`✅ Turbine ready (pid: ${turbine.pid})`)
   },
 )
 
@@ -108,22 +73,32 @@ After(async function (this: BobineWorld, { pickle, result }) {
   console.log("⚪️ Stopping Bobine instance...")
   await stopBobineProcess(this)
   console.log("✅ Bobine instance stopped")
+  if (this.dataDir) await rm(this.dataDir, { recursive: true, force: true })
   const sparkUsage = this.getSparkUsage()
   console.log(`💨 Sparks consumed: ${sparkUsage.used}/${sparkUsage.total}`)
 })
 
-async function waitForBobine(url: string, timeoutMs: number): Promise<void> {
+async function waitForBobine(
+  url: string,
+  turbine: NonNullable<BobineWorld["bobineProcess"]>,
+): Promise<void> {
+  const timeoutMs = 25000
   const startTime = Date.now()
-  const checkInterval = 500 // ms
+  const checkInterval = 100
 
   while (Date.now() - startTime < timeoutMs) {
+    if (turbine.exitCode !== null || turbine.signalCode !== null) {
+      throw new Error(
+        `Turbine exited: ${turbine.exitCode ?? turbine.signalCode}`,
+      )
+    }
     try {
       const response = await fetch(url, {
         method: "GET",
         signal: AbortSignal.timeout(1000),
       })
 
-      if (response.ok || response.status === 404) {
+      if (response.ok && (await response.text()) === "Yes it works") {
         return
       }
     } catch (_error) {
@@ -133,7 +108,7 @@ async function waitForBobine(url: string, timeoutMs: number): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, checkInterval))
   }
 
-  throw new Error(`Bobine instance did not start within ${timeoutMs}ms`)
+  throw new Error(`Turbine did not start within ${timeoutMs}ms`)
 }
 
 async function stopBobineProcess(world: BobineWorld): Promise<void> {
@@ -142,11 +117,16 @@ async function stopBobineProcess(world: BobineWorld): Promise<void> {
     return
   }
 
-  if (bobineProcess.exitCode !== null) {
+  if (
+    !bobineProcess.pid ||
+    bobineProcess.exitCode !== null ||
+    bobineProcess.signalCode !== null
+  ) {
     cleanupBobineStreams(world)
     return
   }
 
+  const exited = once(bobineProcess, "exit")
   terminateBobineProcessGroup(world, "SIGTERM")
 
   const killTimer = setTimeout(() => {
@@ -157,11 +137,9 @@ async function stopBobineProcess(world: BobineWorld): Promise<void> {
   killTimer.unref()
 
   try {
-    await Promise.race([
-      Promise.race([once(bobineProcess, "exit"), once(bobineProcess, "close")]),
-      new Promise((resolve) => setTimeout(resolve, 7000)),
-    ])
+    await exited
   } finally {
+    clearTimeout(killTimer)
     cleanupBobineStreams(world)
   }
 }

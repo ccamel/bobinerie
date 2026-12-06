@@ -4,11 +4,6 @@ A simple name storage contract that remembers who you are.
 
 <!-- DEPLOYMENTS:START -->
 
-## Deployments
-
-- **garage-hazae41-bob0**: `d9fb78a305f52edbb065318a7c5681358559c8a56b0031f4a97198267be6df89`
-- **garage-ccamel-bob0**: `d9fb78a305f52edbb065318a7c5681358559c8a56b0031f4a97198267be6df89`
-
 <!-- DEPLOYMENTS:END -->
 
 ## What it does

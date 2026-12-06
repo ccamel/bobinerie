@@ -4,11 +4,6 @@ Account-bound on-chain sigil (SVG PFP): mint one per derived address, optional o
 
 <!-- DEPLOYMENTS:START -->
 
-## Deployments
-
-- **garage-hazae41-bob0**: `4be65463c55463e8d4d3aaae25566712b71f7b6cfc5b1f797c75fb8682e9cb3d`
-- **garage-ccamel-bob0**: `4be65463c55463e8d4d3aaae25566712b71f7b6cfc5b1f797c75fb8682e9cb3d`
-
 <!-- DEPLOYMENTS:END -->
 
 ## Overview
@@ -31,7 +26,7 @@ Derive the address for a given session capability.
 
 **Parameters:**
 
-- `session` - Session packref [ed25519_module_address, pubkey]
+- `session` - Session tupleref [ed25519_module_address, pubkey]
 
 **Returns:**
 
@@ -55,7 +50,7 @@ Burn the caller's sigil and increment the burn counter.
 
 **Parameters:**
 
-- `session` - Session packref [ed25519_module_address, pubkey]
+- `session` - Session tupleref [ed25519_module_address, pubkey]
 
 **Returns:**
 
@@ -79,7 +74,7 @@ Mint an avatar for the authenticated session with a custom tag.
 
 **Parameters:**
 
-- `session` - Session packref [ed25519_module_address, pubkey]
+- `session` - Session tupleref [ed25519_module_address, pubkey]
 - `tag` - Custom tag/label to store with the avatar
 
 **Returns:**
@@ -92,7 +87,7 @@ Burn then mint a fresh sigil (increments the burn counter once).
 
 **Parameters:**
 
-- `session` - Session packref [ed25519_module_address, pubkey]
+- `session` - Session tupleref [ed25519_module_address, pubkey]
 - `tag` - Custom tag/label to store with the avatar
 
 **Returns:**
@@ -126,28 +121,8 @@ Read the collective blessing progress for a target sigil.
 
 ### Setup
 
-Deploy an Ed25519 authentication module:
-
-```bash
-git clone https://github.com/hazae41/bobine-ed25519.git && cd bobine-ed25519
-npm install
-npm run prepack && npm run produce
-# Note the deployed module address
-```
-
-Generate Ed25519 keypair:
-
-```bash
-npm run keygen
-```
-
-Store the keypair in `.env.local`:
-
-```env
-SIGKEY=302e020100300506032b657004220420...
-PUBKEY=302a300506032b65700321003307db3f...
-SERVER=http://localhost:8080
-```
+Follow [Signed calls](../../README.md#signed-calls) to deploy OpenBob Ed25519
+and configure `SIGKEY`, `PUBKEY`, and `CHAIN`.
 
 ### Usage
 

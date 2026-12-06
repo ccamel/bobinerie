@@ -1,9 +1,11 @@
-import { execSync } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { Given } from "@cucumber/cucumber"
-import { Writable } from "@hazae41/binary"
 import { type Packable, Packed } from "../../../../libs/packed/mod.ts"
+import { createModule } from "../../../../libs/turbine/mod.ts"
 import { BobineWorld } from "../world.ts"
+
+const builtContracts = new Set<string>()
 
 function getProjectContractSourcePath(contractName: string): string {
   return `./contracts/${contractName}/src/mod.ts`
@@ -11,10 +13,6 @@ function getProjectContractSourcePath(contractName: string): string {
 
 function getProjectContractWasmPath(contractName: string): string {
   return `./contracts/${contractName}/out/mod.wasm`
-}
-
-function getFixtureWasmPath(contractName: string): string {
-  return `./run/src/mods/test/support/fixtures/${contractName}.wasm`
 }
 
 async function produceWasmModule(
@@ -33,30 +31,12 @@ async function produceWasmModule(
   }
 
   try {
-    const wasmBytes = readFileSync(wasmPath)
-
-    const body = new FormData()
-    body.append("code", new Blob([wasmBytes]))
-    body.append(
-      "salt",
-      new Blob([Writable.writeToBytesOrThrow(new Packed(salt))]),
+    const moduleAddress = await createModule(
+      world.serverUrl,
+      readFileSync(wasmPath),
+      Packed.encode(salt),
+      world.nextSpark(),
     )
-    body.append("effort", new Blob([world.nextSpark()]))
-
-    const response = await fetch(new URL("/api/create", world.serverUrl), {
-      method: "POST",
-      body,
-    })
-
-    if (!response.ok) {
-      throw new Error(
-        `Produce failed with status ${response.status}: ${await response.text()}`,
-      )
-    }
-
-    const result = await response.json()
-    const moduleAddress =
-      typeof result === "string" ? result : result.address || result.module
 
     world.markProduced(name, moduleAddress)
 
@@ -70,35 +50,30 @@ Given(
   "I deploy contract {string}",
   { timeout: 60 * 1000 },
   async function (this: BobineWorld, contractName: string) {
-    const sourcePath = getProjectContractSourcePath(contractName)
-    const fixtureWasmPath = getFixtureWasmPath(contractName)
-    const hasProjectContract = existsSync(sourcePath)
-    const hasFixtureContract = existsSync(fixtureWasmPath)
-
-    if (!hasProjectContract && !hasFixtureContract) {
-      throw new Error(
-        `Unknown contract ${contractName}. Expected ${sourcePath} or ${fixtureWasmPath}`,
-      )
+    const isAuth = contractName === "ed25519"
+    if (!isAuth && !existsSync(getProjectContractSourcePath(contractName))) {
+      throw new Error(`Unknown contract ${contractName}`)
     }
 
-    if (hasProjectContract) {
+    if (!builtContracts.has(contractName)) {
       try {
-        execSync(`CONTRACT=${contractName} npm run contract:build`, {
-          cwd: process.cwd(),
+        execFileSync("npm", ["run", isAuth ? "auth:build" : "contract:build"], {
+          env: { ...process.env, CONTRACT: contractName },
           stdio: "pipe",
           encoding: "utf-8",
         })
       } catch (error) {
         throw new Error(`Failed to build contract ${contractName}: ${error}`)
       }
+      builtContracts.add(contractName)
     }
 
     const deployCreator = this.nextDeploySalt().toString()
     this.savedValues.set(`${contractName}_creator`, deployCreator)
 
-    const wasmPath = hasProjectContract
-      ? getProjectContractWasmPath(contractName)
-      : fixtureWasmPath
+    const wasmPath = isAuth
+      ? "./out/ed25519.wasm"
+      : getProjectContractWasmPath(contractName)
     await produceWasmModule(this, contractName, wasmPath, [deployCreator])
   },
 )
@@ -151,9 +126,7 @@ Given(
     }
 
     const authModuleAddress = this.getProducedModuleAddress(this.authModuleName)
-    const sessionBytes = Writable.writeToBytesOrThrow(
-      new Packed([authModuleAddress, keyPair.publicKey]),
-    )
+    const sessionBytes = Packed.encode([authModuleAddress, keyPair.publicKey])
     const addressBytes = new Uint8Array(
       await crypto.subtle.digest("SHA-256", sessionBytes),
     )
