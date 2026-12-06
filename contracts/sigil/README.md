@@ -4,6 +4,10 @@ Account-bound on-chain sigil (SVG PFP): mint one per derived address, optional o
 
 <!-- DEPLOYMENTS:START -->
 
+## Deployments
+
+- **garage-ccamel-bob0**: `554edc34f4c156c6234471a67f6d5bbe923c23c8844c6eb02e94e10ed60dd7c8`
+
 <!-- DEPLOYMENTS:END -->
 
 ## Overview

@@ -4,6 +4,10 @@ Per-account counter with Ed25519 session authentication.
 
 <!-- DEPLOYMENTS:START -->
 
+## Deployments
+
+- **garage-ccamel-bob0**: `27a3932dd112d4a2c96ba657176d9a2c4f930c200c35b2389e72b84bded20db4`
+
 <!-- DEPLOYMENTS:END -->
 
 ## Overview
