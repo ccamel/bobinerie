@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Your own Bobine in a browser tab. Grab a contract and give it a spin.">
+  <title>L’Établi · La Bobinerie</title>
+  <link rel="stylesheet" href="./vendor/xterm.css">
+  <link rel="stylesheet" href="./etabli.css">
+  <script type="module" src="./etabli.mjs"></script>
+</head>
+<body>
+  <header>
+    <a href="https://github.com/ccamel/bobinerie">⸟ La Bobinerie</a>
+    <h1>L’Établi</h1>
+    <p>Your own Bobine. Grab a contract and give it a spin.</p>
+  </header>
+  <main>
+    <p id="status" role="status">Setting up the bench…</p>
+    <div id="terminal" aria-label="Turbo terminal"></div>
+    <noscript>Turn on JavaScript to start L’Établi.</noscript>
+  </main>
+  <footer>
+    <span>Local to this tab · Reload for a clean bench</span>
+    <a href="./notices/">Sources &amp; licenses</a>
+  </footer>
+</body>
+</html>

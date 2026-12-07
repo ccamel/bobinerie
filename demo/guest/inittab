@@ -1,0 +1,3 @@
+::sysinit:/usr/lib/kw/rc
+::respawn:/usr/bin/kwbox tty serve
+::shutdown:/usr/lib/kw/shutdown

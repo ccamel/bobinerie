@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!patches/bobine-0.1.13.patch
+!contracts/*/src/**
+!demo/package.json
+!demo/package-lock.json
+!demo/seed.mjs
+!demo/guest/**

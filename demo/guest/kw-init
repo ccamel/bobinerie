@@ -1,0 +1,2 @@
+#!/run/kw-lower/bin/busybox sh
+exec /run/kw-lower/bin/busybox init

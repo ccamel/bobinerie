@@ -4,6 +4,8 @@
 
 > 🧵 _La Bobinerie_ - Haberdashery of [Bobine](https://bobine.tech) modules: serious primitives, educational gems, and esoteric oddities. Grab, deploy, fork at will.
 
+**[Try L’Établi](https://ccamel.github.io/bobinerie/)** — your own Bobine in a browser tab, with Turbo on the workbench and the contracts already deployed.
+
 <p align="center">
   <a href="https://img.shields.io/github/v/release/ccamel/bobinerie"><img src="https://img.shields.io/badge/Open%20since-2025-cyan?style=for-the-badge" alt="Open since 2025"></a>
   <a href="https://github.com/hazae41/awesome-bobine"><img src="https://img.shields.io/badge/AWESOME-BOBINE-7B3FE4?style=for-the-badge&logo=awesomelists&logoColor=white" alt="Awesome"></a>
@@ -130,6 +132,7 @@ bobinerie/
 │       ├── SKILL.md         # Skill definition with version in frontmatter
 │       ├── references
 │       └── scripts
+├── demo/                    # L’Établi, the in-browser playground
 ├── run/                     # Deployment & execution scripts
 └── package.json             # Build scripts
 ```
@@ -184,6 +187,14 @@ Other common tasks:
 - Generate docs: `npm run docs`
 - Run local E2E tests: `npm test` (starts a fresh Turbine instance per scenario)
 - Run tests with coverage: `npm run test:coverage` (measures test infrastructure, not WASM contract code)
+
+### L’Établi
+
+The [browser playground](https://ccamel.github.io/bobinerie/) opens Turbo on a private
+Turbine instance. The terminal prints the addresses on the bench. Enter `u <address>`
+for `say-my-name`, then `c say_my_name text:Alice` and `c say_my_name text:Bob`.
+The second call returns Alice. The guest has no external network, so wallet
+connections are not available in the browser playground.
 
 ### Signed calls
 

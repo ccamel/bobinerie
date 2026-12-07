@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+
+cd /opt/etabli
+export DENO_NO_UPDATE_CHECK=1
+server=http://127.0.0.1:8080
+busybox=/run/kw-lower/bin/busybox
+"$busybox" ip link set lo up
+
+deno run --cached-only --no-config --node-modules-dir=manual -A ./node_modules/@hazae41/turbine/out/mod.js \
+    serve /var/lib/bobine --port=8080 > /tmp/turbine.log 2>&1 &
+turbine=$!
+trap 'kill "$turbine" 2>/dev/null || :' EXIT
+
+printf 'Warming up the Bobine…\n'
+for attempt in $(seq 1 60); do
+    if "$busybox" wget -qT 1 -O /dev/null "$server" 2>/dev/null; then
+        break
+    fi
+    if ! kill -0 "$turbine" 2>/dev/null || [ "$attempt" -eq 60 ]; then
+        cat /tmp/turbine.log >&2
+        printf 'Turbine did not start.\n' >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+cat <<'EOF'
+
+⸟  La Bobinerie · L’Établi
+
+On the bench (already deployed):
+EOF
+cat catalog.txt
+cat <<'EOF'
+
+Try: u <address> (copy one from the bench)
+     c say_my_name text:Alice  (inside say-my-name)
+     c say_my_name text:Bob    (it remembers Alice)
+
+WASM files are in contracts/. Type exit to leave Turbo for the Linux shell.
+The Bobine stays in this tab. Reload to start fresh.
+
+EOF
+
+turbo "$server"
+PS1='etabli:~# ' /bin/sh -i

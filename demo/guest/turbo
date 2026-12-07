@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -eq 0 ]; then
+    set -- http://127.0.0.1:8080
+fi
+exec deno run --cached-only --no-config --node-modules-dir=manual -A \
+    /opt/etabli/turbo/node_modules/@hazae41/turbo/out/bin.js "$@"
