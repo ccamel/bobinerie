@@ -4,9 +4,18 @@ import { Terminal } from "./vendor/xterm.mjs"
 
 const status = document.querySelector("#status")
 const surface = document.querySelector("#terminal")
+const palette = getComputedStyle(surface)
 const terminal = new Terminal({
   cursorBlink: true,
-  theme: { background: "#100e0c", foreground: "#e9dfd0", cursor: "#e9b879" },
+  theme: {
+    background: palette.backgroundColor,
+    foreground: palette.color,
+    cursor: "#d8c6a2",
+    yellow: "#d3bc89",
+    brightYellow: "#e5d1a5",
+    green: "#a7ad92",
+    brightGreen: "#c5cbb0",
+  },
 })
 const fit = new FitAddon()
 terminal.loadAddon(fit)
@@ -52,7 +61,11 @@ try {
     input.dispose()
     resize.dispose()
   }
-  status.textContent = "Session ended. Reload for a clean bench."
+  const end = await session.ended
+  status.textContent =
+    end.type === "exit" && end.code === 0
+      ? "Session ended. Reload for a clean bench."
+      : "Session ended with an error. See the terminal, then reload to retry."
 } catch (error) {
   status.textContent = "Could not start L’Établi."
   terminal.writeln(String(error))

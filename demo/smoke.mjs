@@ -19,7 +19,7 @@ try {
     [
       /http:\/\/127\.0\.0\.1:8080:~#/,
       () => {
-        const address = output.match(/^say-my-name {2}([a-f0-9]{64})\r?$/m)?.[1]
+        const address = output.match(/^say-my-name +([a-f0-9]{64})\r?$/m)?.[1]
         assert.ok(address, "say-my-name was not preloaded")
         return `u ${address}`
       },

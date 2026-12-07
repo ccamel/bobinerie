@@ -10,7 +10,7 @@ docker buildx build --platform linux/arm64 --file demo/Dockerfile \
     --output "type=local,dest=$site" .
 
 mkdir -p "$site/vendor/unkernel" "$site/notices"
-cp demo/site/index.html demo/site/etabli.css demo/site/etabli.mjs "$site/"
+cp banner.webp demo/site/index.html demo/site/etabli.css demo/site/etabli.mjs "$site/"
 cp demo/site/notices.html "$site/notices/index.html"
 cp "$deps/@xterm/xterm/css/xterm.css" "$deps/@xterm/xterm/lib/xterm.mjs" \
     "$deps/@xterm/addon-fit/lib/addon-fit.mjs" "$site/vendor/"

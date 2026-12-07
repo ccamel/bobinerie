@@ -10,6 +10,7 @@ name: Publish / L’Établi
       - 'contracts/**'
       - 'patches/**'
       - 'package*.json'
+      - 'banner.webp'
       - 'LICENSE'
   workflow_dispatch:
 

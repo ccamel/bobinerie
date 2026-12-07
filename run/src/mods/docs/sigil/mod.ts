@@ -54,8 +54,8 @@ function loadRender() {
     .map((statement) => statement.getText())
   const renderNode = sourceFile
     .getDescendantsOfKind(SyntaxKind.ModuleDeclaration)
-    .find((node) => node.getName() === "render")
-  if (!renderNode) throw new Error("Missing namespace render")
+    .find((node) => node.getName() === "render$")
+  if (!renderNode) throw new Error("Missing namespace render$")
   const transpiled = ts.transpileModule(
     `${constStatements.join("\n")}\n${renderNode.getText()}`,
     {
@@ -65,8 +65,16 @@ function loadRender() {
       },
     },
   )
-  const render = new Function(`${transpiled.outputText}\nreturn render;`)() as {
-    svg: (seed32hex: string, tag: string) => string
+  const render = new Function(
+    `${transpiled.outputText}\nreturn render$;`,
+  )() as {
+    svg: (
+      seed32hex: string,
+      tag: string,
+      burnsText: string,
+      blessCountText: string,
+      blessed: boolean,
+    ) => string
   }
   if (typeof render.svg !== "function")
     throw new Error("render.svg is not available")
@@ -107,7 +115,9 @@ async function main() {
     const seed = await seedForIndex(i)
     const tag = `sigil example ${i}`
     const name = `sigil-${i}.svg`
-    const svg = render.svg(seed, tag, "0", "0", false)
+    const svg = render
+      .svg(seed, tag, "0", "0", false)
+      .replace(">", `><title>Sigil example ${i}</title>`)
     writeFileSync(join(examplesDir, name), svg, "utf-8")
     examples.push({ name, seed, tag })
   }

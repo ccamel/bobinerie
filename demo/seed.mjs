@@ -10,7 +10,7 @@ try {
   for (const file of files) {
     const code = await readFile(`/etabli/contracts/${file}`)
     const address = await worker.create(code, salt)
-    console.log(`${file.slice(0, -5)}  ${address}`)
+    console.log(`${file.slice(0, -5).padEnd(14)}  ${address}`)
   }
 } finally {
   worker.worker.terminate()
