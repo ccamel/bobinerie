@@ -37,9 +37,9 @@
     "c8": "^12.0.0",
     "@commitlint/cli": "^21.3.0",
     "@cucumber/cucumber": "^13.3.0",
-    "@hazae41/bobine": "0.1.13",
+    "@hazae41/bobine": "0.1.16",
     "@hazae41/stdbob": "0.1.7",
-    "@hazae41/turbine": "0.1.8",
+    "@hazae41/turbine": "0.1.9",
     "@types/node": "^26.6.11",
     "assemblyscript": "^0.28.21",
     "ts-node": "^10.9.2",
@@ -47,7 +47,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@hazae41/webpack": "1.0.1"
+    "@hazae41/webpack": "1.0.3"
   },
   "overrides": {
     "c8": {
