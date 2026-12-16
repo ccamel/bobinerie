@@ -43,7 +43,7 @@
     "@types/node": "^26.6.12",
     "assemblyscript": "^0.28.21",
     "ts-node": "^10.9.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   },
   "dependencies": {
